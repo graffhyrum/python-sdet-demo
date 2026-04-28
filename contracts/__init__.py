@@ -1,0 +1,43 @@
+"""Shared contracts for the marketing event validation platform."""
+
+from .models import (
+    ColumnDiff,
+    DataDiff,
+    DiagnosticsSnapshot,
+    DiffSeverity,
+    ErrorEnvelope,
+    ErrorField,
+    EventType,
+    FailureMode,
+    IngestRequest,
+    IngestResponse,
+    MarketingEvent,
+    MismatchSample,
+    PipelineStage,
+    TelemetryRef,
+    ValidationResult,
+    ValidationStatus,
+    ValidationSummary,
+    ValidationSuite,
+)
+
+__all__ = [
+    "ColumnDiff",
+    "DataDiff",
+    "DiagnosticsSnapshot",
+    "DiffSeverity",
+    "ErrorEnvelope",
+    "ErrorField",
+    "EventType",
+    "FailureMode",
+    "IngestRequest",
+    "IngestResponse",
+    "MarketingEvent",
+    "MismatchSample",
+    "PipelineStage",
+    "TelemetryRef",
+    "ValidationResult",
+    "ValidationStatus",
+    "ValidationSummary",
+    "ValidationSuite",
+]

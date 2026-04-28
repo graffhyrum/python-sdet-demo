@@ -1,0 +1,9 @@
+[project]
+name = "pythonsdetdemo"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = []
+
+[project.scripts]
+demo-cli = "main:main"
+demo-gui = "gui.server:run_server"
