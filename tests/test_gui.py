@@ -39,16 +39,14 @@ class GuiTests(unittest.TestCase):
         self.assertIn("Marketing Event Validation Platform", body)
 
     def test_seed_and_run_release_suite(self) -> None:
-        status, _, _ = self._request("POST", "/seed", body="seed=2&count=2", headers={"Content-Type": "application/x-www-form-urlencoded"})
-        self.assertEqual(status, 303)
-
-        status, _, _ = self._request("POST", "/run", body="suite=release&seed=2&count=2", headers={"Content-Type": "application/x-www-form-urlencoded"})
-        self.assertEqual(status, 303)
-
-        status, body, _ = self._request("GET", "/")
+        status, body, _ = self._request("POST", "/seed", body="seed=2&count=2", headers={"Content-Type": "application/x-www-form-urlencoded"})
         self.assertEqual(status, 200)
-        self.assertIn("action-button", body)
-        self.assertIn("submitAction", body)
+        self.assertIn("Seed fixture loaded", body)
+
+        status, body, _ = self._request("POST", "/run", body="suite=release&seed=2&count=2", headers={"Content-Type": "application/x-www-form-urlencoded"})
+        self.assertEqual(status, 200)
+        self.assertIn("Suite result: pass", body)
+        self.assertIn("Latest Result", body)
         self.assertIn('"status": "pass"', body)
 
     def test_api_state_returns_json(self) -> None:

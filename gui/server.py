@@ -39,32 +39,35 @@ def create_server(host: str, port: int, state: DemoState) -> ThreadingHTTPServer
             parsed = urlparse(self.path)
             params = parse_qs(self._read_body())
             try:
+                banner = None
                 if parsed.path == "/start":
                     state.start()
-                    self._redirect("/")
+                    banner = "System started"
                 elif parsed.path == "/stop":
                     state.stop()
-                    self._redirect("/")
+                    banner = "System stopped"
                 elif parsed.path == "/seed":
                     state.seed(
                         seed=int(params.get("seed", ["1"])[0]),
                         count=int(params.get("count", ["3"])[0]),
                         failure_mode=FailureMode(params.get("failure_mode", [FailureMode.NONE.value])[0]),
                     )
-                    self._redirect("/")
+                    banner = "Seed fixture loaded"
                 elif parsed.path == "/run":
                     suite = ValidationSuite(params.get("suite", [ValidationSuite.RELEASE.value])[0])
-                    state.run_suite(
+                    result = state.run_suite(
                         suite,
                         seed=int(params.get("seed", ["1"])[0]),
                         count=int(params.get("count", ["3"])[0]),
                         failure_mode=FailureMode(params.get("failure_mode", [FailureMode.NONE.value])[0]),
                     )
-                    self._redirect("/")
+                    banner = _run_banner(result)
                 else:
                     self.send_error(HTTPStatus.NOT_FOUND)
+                    return
+                self._html(_render_page(state, banner=banner))
             except Exception as exc:  # pragma: no cover - surfaced in GUI
-                self._json({"error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
+                self._html(_render_page(state, banner=f"Error: {exc}"), status=HTTPStatus.BAD_REQUEST)
 
         def _json(self, payload: dict, status: HTTPStatus = HTTPStatus.OK) -> None:
             data = dumps(payload, sort_keys=True, separators=(",", ":")).encode()
@@ -74,18 +77,13 @@ def create_server(host: str, port: int, state: DemoState) -> ThreadingHTTPServer
             self.end_headers()
             self.wfile.write(data)
 
-        def _html(self, body: str) -> None:
+        def _html(self, body: str, status: HTTPStatus = HTTPStatus.OK) -> None:
             data = body.encode()
-            self.send_response(HTTPStatus.OK)
+            self.send_response(status)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             self.wfile.write(data)
-
-        def _redirect(self, location: str) -> None:
-            self.send_response(HTTPStatus.SEE_OTHER)
-            self.send_header("Location", location)
-            self.end_headers()
 
         def _read_body(self) -> str:
             length = int(self.headers.get("Content-Length", "0"))
@@ -110,8 +108,9 @@ def run_server(host: str = "127.0.0.1", port: int = 8000) -> None:
         server.shutdown()
 
 
-def _render_page(state: DemoState) -> str:
+def _render_page(state: DemoState, banner: str | None = None) -> str:
     summary = state.summary()
+    banner_text = banner or ("Ready" if state.started else "Stopped")
     return f"""<!doctype html>
 <html>
 <head>
@@ -136,7 +135,7 @@ def _render_page(state: DemoState) -> str:
     <strong>Status:</strong> <span id=\"system-status\">{'started' if state.started else 'stopped'}</span>
     <span class=\"hint\"> | actions update this page in place</span>
   </div>
-  <div id=\"action-banner\" class=\"hint\"></div>
+  <div id=\"action-banner\" class=\"hint\">{banner_text}</div>
   <div>
     <form class=\"action-form\" data-action=\"/start\"><button type=\"button\" class=\"action-button\">Start</button></form>
     <form class=\"action-form\" data-action=\"/stop\"><button type=\"button\" class=\"action-button\">Stop</button></form>
@@ -212,6 +211,13 @@ def _render_page(state: DemoState) -> str:
 
 def _pretty(value: object) -> str:
     return dumps(value, indent=2, sort_keys=True, default=str)
+
+
+def _run_banner(result: object) -> str:
+    status = getattr(result, "status", None)
+    if status is not None and hasattr(status, "value"):
+        return f"Suite result: {status.value}"
+    return "Suite completed"
 
 
 if __name__ == "__main__":
