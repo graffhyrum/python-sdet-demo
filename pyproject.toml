@@ -7,3 +7,9 @@ dependencies = []
 [project.scripts]
 demo-cli = "main:main"
 demo-gui = "gui.server:run_server"
+
+[tool.mypy]
+python_version = "3.13"
+files = ["contracts", "sut", "harness", "gui", "tests", "main.py", "scripts/validate.py"]
+warn_unused_ignores = true
+show_error_codes = true

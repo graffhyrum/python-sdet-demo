@@ -4,7 +4,7 @@ from dataclasses import dataclass, field, fields, is_dataclass
 from datetime import datetime, timezone
 from enum import Enum
 from json import dumps, loads
-from typing import Any, Self
+from typing import Any, Self, cast
 from uuid import UUID, uuid4
 
 
@@ -119,7 +119,7 @@ def _serialize(value: Any) -> Any:
         dt = value.astimezone(timezone.utc)
         return dt.isoformat().replace("+00:00", "Z")
     if is_dataclass(value):
-        return value.to_dict()  # type: ignore[attr-defined]
+        return cast(Any, value).to_dict()
     if isinstance(value, tuple):
         return [_serialize(item) for item in value]
     if isinstance(value, list):

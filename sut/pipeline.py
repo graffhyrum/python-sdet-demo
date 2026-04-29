@@ -7,7 +7,7 @@ from uuid import UUID, uuid4
 
 from contracts import DiagnosticsSnapshot, ErrorEnvelope, FailureMode, IngestRequest, IngestResponse, PipelineStage, TelemetryRef
 
-from .store import InMemoryEventStore, StoreUnavailableError
+from .store import EventStore, InMemoryEventStore, StoreUnavailableError
 
 
 @dataclass(frozen=True, slots=True)
@@ -18,7 +18,7 @@ class PipelineOutcome:
 
 
 class MarketingEventPipeline:
-    def __init__(self, store: InMemoryEventStore | None = None, *, service_name: str = "marketing-event-sut") -> None:
+    def __init__(self, store: EventStore | None = None, *, service_name: str = "marketing-event-sut") -> None:
         self._store = store or InMemoryEventStore()
         self._service_name = service_name
         self._last_request_id: UUID | None = None
@@ -30,7 +30,7 @@ class MarketingEventPipeline:
         self._trace_counter = 0
 
     @property
-    def store(self) -> InMemoryEventStore:
+    def store(self) -> EventStore:
         return self._store
 
     def ingest(self, request: IngestRequest) -> IngestResponse:

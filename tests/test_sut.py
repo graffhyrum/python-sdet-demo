@@ -59,7 +59,9 @@ class MarketingEventPipelineTests(unittest.TestCase):
         response = pipeline.ingest(request)
         self.assertFalse(response.accepted)
         self.assertIsNotNone(response.error)
-        self.assertEqual(response.error.code, "store-unavailable")
+        error = response.error
+        assert error is not None
+        self.assertEqual(error.code, "store-unavailable")
         self.assertEqual(len(pipeline.store.rows()), 0)
 
 
