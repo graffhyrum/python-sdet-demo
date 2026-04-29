@@ -124,7 +124,6 @@ def _render_page(state: DemoState, banner: str | None = None) -> str:
     pre {{ white-space: pre-wrap; word-break: break-word; background: #020617; padding: 12px; border-radius: 8px; min-height: 120px; }}
     form {{ display: inline-block; margin-right: 8px; margin-bottom: 8px; vertical-align: top; }}
     input, select, button {{ padding: 8px; border-radius: 6px; border: 1px solid #475569; background: #1e293b; color: #e2e8f0; }}
-    button.action-button {{ cursor: pointer; }}
     .banner {{ padding: 10px 12px; margin: 12px 0 16px; background: #1e293b; border: 1px solid #334155; border-radius: 10px; }}
     .hint {{ color: #94a3b8; font-size: 0.95rem; }}
   </style>
@@ -132,79 +131,24 @@ def _render_page(state: DemoState, banner: str | None = None) -> str:
 <body>
   <h1>Marketing Event Validation Platform</h1>
   <div class=\"banner\">
-    <strong>Status:</strong> <span id=\"system-status\">{'started' if state.started else 'stopped'}</span>
+    <strong>Status:</strong> <span>{'started' if state.started else 'stopped'}</span>
     <span class=\"hint\"> | actions update this page in place</span>
   </div>
   <div id=\"action-banner\" class=\"hint\">{banner_text}</div>
   <div>
-    <form class=\"action-form\" data-action=\"/start\"><button type=\"button\" class=\"action-button\">Start</button></form>
-    <form class=\"action-form\" data-action=\"/stop\"><button type=\"button\" class=\"action-button\">Stop</button></form>
-    <form class=\"action-form\" data-action=\"/seed\">seed <input name=\"seed\" value=\"1\" size=\"4\"/> count <input name=\"count\" value=\"3\" size=\"4\"/> <select name=\"failure_mode\"><option value=\"none\">none</option><option value=\"schema_drift\">schema drift</option><option value=\"duplicate_events\">duplicates</option><option value=\"delayed_writes\">delayed writes</option></select><button type=\"button\" class=\"action-button\">Seed</button></form>
-    <form class=\"action-form\" data-action=\"/run\">suite <select name=\"suite\"><option value=\"release\">release</option><option value=\"contract\">contract</option><option value=\"ingest\">ingest</option></select><input name=\"seed\" value=\"1\" size=\"4\"/> <input name=\"count\" value=\"3\" size=\"4\"/> <select name=\"failure_mode\"><option value=\"none\">none</option><option value=\"schema_drift\">schema drift</option><option value=\"duplicate_events\">duplicates</option><option value=\"delayed_writes\">delayed writes</option></select><button type=\"button\" class=\"action-button\">Run</button></form>
+    <form method=\"post\" action=\"/start\"><button type=\"submit\">Start</button></form>
+    <form method=\"post\" action=\"/stop\"><button type=\"submit\">Stop</button></form>
+    <form method=\"post\" action=\"/seed\">seed <input name=\"seed\" value=\"1\" size=\"4\"/> count <input name=\"count\" value=\"3\" size=\"4\"/> <select name=\"failure_mode\"><option value=\"none\">none</option><option value=\"schema_drift\">schema drift</option><option value=\"duplicate_events\">duplicates</option><option value=\"delayed_writes\">delayed writes</option></select><button type=\"submit\">Seed</button></form>
+    <form method=\"post\" action=\"/run\">suite <select name=\"suite\"><option value=\"release\">release</option><option value=\"contract\">contract</option><option value=\"ingest\">ingest</option></select><input name=\"seed\" value=\"1\" size=\"4\"/> <input name=\"count\" value=\"3\" size=\"4\"/> <select name=\"failure_mode\"><option value=\"none\">none</option><option value=\"schema_drift\">schema drift</option><option value=\"duplicate_events\">duplicates</option><option value=\"delayed_writes\">delayed writes</option></select><button type=\"submit\">Run</button></form>
   </div>
   <div class=\"grid\">
-    <div class=\"card\"><h2>Diagnostics</h2><pre id=\"diagnostics\">{_pretty(summary['diagnostics'])}</pre></div>
-    <div class=\"card\"><h2>Latest Result</h2><pre id=\"latest-result\">{_pretty(summary['latest_result'])}</pre></div>
-    <div class=\"card\"><h2>Latest Ingest</h2><pre id=\"latest-ingest\">{_pretty(summary['latest_ingest'])}</pre></div>
-    <div class=\"card\"><h2>Latest Diff</h2><pre id=\"latest-diff\">{_pretty(summary['latest_diff'])}</pre></div>
-    <div class=\"card\"><h2>Logs</h2><pre id=\"logs\">{_pretty(summary['logs'])}</pre></div>
-    <div class=\"card\"><h2>Metrics</h2><pre id=\"metrics\">{_pretty(summary['metrics'])}</pre></div>
+    <div class=\"card\"><h2>Diagnostics</h2><pre>{_pretty(summary['diagnostics'])}</pre></div>
+    <div class=\"card\"><h2>Latest Result</h2><pre>{_pretty(summary['latest_result'])}</pre></div>
+    <div class=\"card\"><h2>Latest Ingest</h2><pre>{_pretty(summary['latest_ingest'])}</pre></div>
+    <div class=\"card\"><h2>Latest Diff</h2><pre>{_pretty(summary['latest_diff'])}</pre></div>
+    <div class=\"card\"><h2>Logs</h2><pre>{_pretty(summary['logs'])}</pre></div>
+    <div class=\"card\"><h2>Metrics</h2><pre>{_pretty(summary['metrics'])}</pre></div>
   </div>
-  <script>
-    async function refreshState(message) {{
-      const response = await fetch('/api/state', {{ headers: {{ 'Accept': 'application/json' }} }});
-      const state = await response.json();
-      setText('system-status', state.started ? 'started' : 'stopped');
-      setText('diagnostics', state.diagnostics);
-      setText('latest-result', state.latest_result);
-      setText('latest-ingest', state.latest_ingest);
-      setText('latest-diff', state.latest_diff);
-      setText('logs', state.logs);
-      setText('metrics', state.metrics);
-      setText('action-banner', message || 'Updated');
-    }}
-
-    function setText(id, value) {{
-      const element = document.getElementById(id);
-      if (element) {{
-        element.textContent = JSON.stringify(value, null, 2);
-      }}
-    }}
-
-    async function submitAction(form, button) {{
-      const response = await fetch(form.dataset.action || form.action, {{
-        method: 'POST',
-        headers: {{ 'Content-Type': 'application/x-www-form-urlencoded' }},
-        body: new URLSearchParams(new FormData(form)),
-      }});
-      const text = await response.text();
-      let message = `Action complete (${{response.status}})`;
-      try {{
-        const payload = text ? JSON.parse(text) : null;
-        if (payload && payload.status) {{
-          message = `Suite result: ${{payload.status}}`;
-        }} else if (payload && payload.flushed !== undefined) {{
-          message = `Flushed ${{payload.flushed}} rows`;
-        }} else if (payload && payload.error) {{
-          message = `Error: ${{payload.error}}`;
-        }}
-      }} catch {{
-        // redirect or empty response
-      }}
-      await refreshState(message);
-      return button;
-    }}
-
-    document.querySelectorAll('button.action-button').forEach((button) => {{
-      button.addEventListener('click', () => {{
-        const form = button.closest('form');
-        if (!form) {{
-          return;
-        }}
-        void submitAction(form, button);
-      }});
-    }});
-  </script>
 </body>
 </html>"""
 

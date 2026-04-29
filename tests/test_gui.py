@@ -48,6 +48,9 @@ class GuiTests(unittest.TestCase):
         self.assertIn("Suite result: pass", body)
         self.assertIn("Latest Result", body)
         self.assertIn('"status": "pass"', body)
+        self.assertIn('method="post" action="/run"', body)
+        self.assertNotIn('data-action="/run"', body)
+        self.assertNotIn('button type="button"', body)
 
     def test_api_state_returns_json(self) -> None:
         status, payload, _ = self._request("GET", "/api/state")
