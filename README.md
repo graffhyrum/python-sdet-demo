@@ -6,16 +6,16 @@ Python SDET portfolio project for contract-first testing, SQL-backed validation,
 - contract-first design via shared schemas
 - behavior-first tests instead of implementation-detail tests
 - a fake marketing-event SUT with controlled failure modes
-- SQL-style persistence and comparison seams
+- a live HTTP SUT API plus SQL-style persistence and comparison seams
 - GUI-driven demo control
 - local validation guard via pi extension
 
 ## Architecture
 - `contracts/` - canonical request, response, diff, telemetry, and error models
-- `sut/` - fake marketing pipeline, fixture builders, and storage adapters
+- `sut/` - fake marketing pipeline, fixture builders, storage adapters, and HTTP API
 - `harness/` - comparison logic and release validation runner
 - `gui/` - browser-based control plane and live status view
-- `tests/` - contract, SUT, GUI, SQL-store, and harness coverage
+- `tests/` - contract, SUT, GUI, SQL-store, HTTP API, and harness coverage
 
 ## Validation flow
 1. lint/type check with `scripts/validate.py`
@@ -28,6 +28,7 @@ Python SDET portfolio project for contract-first testing, SQL-backed validation,
 - Validation report: `python scripts/validate.py --fast`
 - Full validation: `python scripts/validate.py --full`
 - GUI: `python -m gui.server`
+- SUT API: `python -m sut.server`
 - Tests: `python -m unittest discover -s tests -v`
 - MySQL integration: `RUN_MYSQL_INTEGRATION=1 python -m unittest tests.integration.test_mysql_integration -v`
 - Docker stack: `docker compose up --build`
@@ -39,7 +40,7 @@ Python SDET portfolio project for contract-first testing, SQL-backed validation,
 1. start the GUI
 2. seed deterministic fixtures
 3. run contract, ingest, or release suites
-4. inspect logs, metrics, traces, and diffs
+4. inspect logs, metrics, traces, diffs, and SUT health/diagnostics
 
 ## Validation guard
 A project-local pi extension is loaded from `.pi/extensions/project-validation-guard.ts`.
