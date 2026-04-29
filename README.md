@@ -7,7 +7,7 @@ Python SDET portfolio project for contract-first testing, SQL-backed validation,
 - behavior-first tests instead of implementation-detail tests
 - a fake marketing-event SUT with controlled failure modes
 - a live HTTP SUT API plus SQL-style persistence and comparison seams
-- GUI-driven demo control
+- GUI-driven demo control with in-place result refresh
 - local validation guard via pi extension
 
 ## Architecture

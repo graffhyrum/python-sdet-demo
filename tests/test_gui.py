@@ -42,10 +42,14 @@ class GuiTests(unittest.TestCase):
         status, _, _ = self._request("POST", "/seed", body="seed=2&count=2", headers={"Content-Type": "application/x-www-form-urlencoded"})
         self.assertEqual(status, 303)
 
-        status, payload, _ = self._request("POST", "/run", body="suite=release&seed=2&count=2", headers={"Content-Type": "application/x-www-form-urlencoded"})
+        status, _, _ = self._request("POST", "/run", body="suite=release&seed=2&count=2", headers={"Content-Type": "application/x-www-form-urlencoded"})
+        self.assertEqual(status, 303)
+
+        status, body, _ = self._request("GET", "/")
         self.assertEqual(status, 200)
-        data = json.loads(payload)
-        self.assertEqual(data["status"], "pass")
+        self.assertIn("action-button", body)
+        self.assertIn("submitAction", body)
+        self.assertIn('"status": "pass"', body)
 
     def test_api_state_returns_json(self) -> None:
         status, payload, _ = self._request("GET", "/api/state")
