@@ -6,7 +6,9 @@ import unittest
 from sut import MySQLSettings, create_mysql_store
 
 
-@unittest.skipUnless(os.environ.get("RUN_MYSQL_INTEGRATION") == "1", "mysql integration disabled")
+@unittest.skipUnless(
+    os.environ.get("RUN_MYSQL_INTEGRATION") == "1", "mysql integration disabled"
+)
 class MySQLIntegrationTests(unittest.TestCase):
     def test_create_mysql_store(self) -> None:
         try:

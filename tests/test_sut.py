@@ -17,12 +17,16 @@ class MarketingEventPipelineTests(unittest.TestCase):
         self.assertEqual(response.processed_events, 3)
         self.assertEqual(response.persisted_events, 3)
         self.assertEqual(len(pipeline.store.rows()), 3)
-        self.assertTrue(any(item.stage.value == "complete" for item in response.telemetry))
+        self.assertTrue(
+            any(item.stage.value == "complete" for item in response.telemetry)
+        )
         self.assertEqual(pipeline.diagnostics().active_failure_mode, FailureMode.NONE)
 
     def test_schema_drift_changes_persisted_shape(self) -> None:
         pipeline = MarketingEventPipeline(InMemoryEventStore())
-        request = build_ingest_request(seed=8, count=1, failure_mode=FailureMode.SCHEMA_DRIFT)
+        request = build_ingest_request(
+            seed=8, count=1, failure_mode=FailureMode.SCHEMA_DRIFT
+        )
 
         response = pipeline.ingest(request)
         row = pipeline.store.rows()[0].payload
@@ -33,7 +37,9 @@ class MarketingEventPipelineTests(unittest.TestCase):
 
     def test_duplicate_mode_writes_extra_row(self) -> None:
         pipeline = MarketingEventPipeline(InMemoryEventStore())
-        request = build_ingest_request(seed=9, count=2, failure_mode=FailureMode.DUPLICATE_EVENTS)
+        request = build_ingest_request(
+            seed=9, count=2, failure_mode=FailureMode.DUPLICATE_EVENTS
+        )
 
         pipeline.ingest(request)
 
@@ -41,7 +47,9 @@ class MarketingEventPipelineTests(unittest.TestCase):
 
     def test_delayed_writes_keep_rows_pending_until_flush(self) -> None:
         pipeline = MarketingEventPipeline(InMemoryEventStore())
-        request = build_ingest_request(seed=10, count=2, failure_mode=FailureMode.DELAYED_WRITES)
+        request = build_ingest_request(
+            seed=10, count=2, failure_mode=FailureMode.DELAYED_WRITES
+        )
 
         response = pipeline.ingest(request)
         self.assertEqual(response.persisted_events, 2)
@@ -54,7 +62,9 @@ class MarketingEventPipelineTests(unittest.TestCase):
 
     def test_mysql_unavailable_reports_error(self) -> None:
         pipeline = MarketingEventPipeline(InMemoryEventStore())
-        request = build_ingest_request(seed=11, count=1, failure_mode=FailureMode.MYSQL_UNAVAILABLE)
+        request = build_ingest_request(
+            seed=11, count=1, failure_mode=FailureMode.MYSQL_UNAVAILABLE
+        )
 
         response = pipeline.ingest(request)
         self.assertFalse(response.accepted)

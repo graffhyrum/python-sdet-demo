@@ -1,11 +1,20 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 from uuid import uuid4
 
-from contracts import DataDiff, DiagnosticsSnapshot, FailureMode, IngestRequest, IngestResponse, ValidationResult, ValidationStatus, ValidationSuite
+from contracts import (
+    DataDiff,
+    DiagnosticsSnapshot,
+    FailureMode,
+    IngestRequest,
+    IngestResponse,
+    ValidationResult,
+    ValidationStatus,
+    ValidationSuite,
+)
 from harness import ValidationHarness
 from sut import SutApiClient, build_ingest_request
 
@@ -23,7 +32,9 @@ class DemoState:
     latest_result: ValidationResult | None = None
     latest_diagnostics: DiagnosticsSnapshot | None = None
     logs: list[str] = field(default_factory=list)
-    metrics: dict[str, int] = field(default_factory=lambda: {"starts": 0, "stops": 0, "seeds": 0, "runs": 0})
+    metrics: dict[str, int] = field(
+        default_factory=lambda: {"starts": 0, "stops": 0, "seeds": 0, "runs": 0}
+    )
 
     def start(self) -> None:
         if self.started:
@@ -50,26 +61,47 @@ class DemoState:
         self.metrics["stops"] += 1
         self._log("system stopped")
 
-    def seed(self, *, seed: int = 1, count: int = 3, failure_mode: FailureMode = FailureMode.NONE) -> IngestRequest:
+    def seed(
+        self,
+        *,
+        seed: int = 1,
+        count: int = 3,
+        failure_mode: FailureMode = FailureMode.NONE,
+    ) -> IngestRequest:
         self._ensure_started()
-        self.seed_request = build_ingest_request(seed=seed, count=count, failure_mode=failure_mode)
+        self.seed_request = build_ingest_request(
+            seed=seed, count=count, failure_mode=failure_mode
+        )
         self.metrics["seeds"] += 1
-        self._log(f"seeded fixture seed={seed} count={count} failure_mode={failure_mode.value}")
+        self._log(
+            f"seeded fixture seed={seed} count={count} failure_mode={failure_mode.value}"
+        )
         return self.seed_request
 
-    def run_suite(self, suite: ValidationSuite, *, seed: int | None = None, count: int | None = None, failure_mode: FailureMode = FailureMode.NONE) -> ValidationResult | IngestResponse:
+    def run_suite(
+        self,
+        suite: ValidationSuite,
+        *,
+        seed: int | None = None,
+        count: int | None = None,
+        failure_mode: FailureMode = FailureMode.NONE,
+    ) -> ValidationResult | IngestResponse:
         self._ensure_started()
         assert self.harness is not None
         assert self.sut_client is not None
         self.metrics["runs"] += 1
         if suite is ValidationSuite.RELEASE:
-            result = self.harness.run_release_validation(seed=seed or 1, count=count or 3, failure_mode=failure_mode)
+            result = self.harness.run_release_validation(
+                seed=seed or 1, count=count or 3, failure_mode=failure_mode
+            )
             self.latest_result = result
             self._log(f"release validation {result.status.value}")
             self._refresh_diagnostics()
             return result
         if suite is ValidationSuite.CONTRACT:
-            request = self.seed_request or build_ingest_request(seed=seed or 1, count=count or 3, failure_mode=failure_mode)
+            request = self.seed_request or build_ingest_request(
+                seed=seed or 1, count=count or 3, failure_mode=failure_mode
+            )
             self.harness.validate_contracts(request)
             result = ValidationResult(
                 run_id=uuid4(),
@@ -78,8 +110,8 @@ class DemoState:
                 status=ValidationStatus.PASS,
                 baseline_version=self.harness.baseline_version,
                 candidate_version=self.harness.candidate_version,
-                started_at=datetime.now(timezone.utc),
-                finished_at=datetime.now(timezone.utc),
+                started_at=datetime.now(UTC),
+                finished_at=datetime.now(UTC),
                 summary=self._summary_for_pass(),
                 diffs=(),
                 telemetry=(),
@@ -89,7 +121,9 @@ class DemoState:
             self._log("contract validation pass")
             self._refresh_diagnostics()
             return result
-        request = self.seed_request or build_ingest_request(seed=seed or 1, count=count or 3, failure_mode=failure_mode)
+        request = self.seed_request or build_ingest_request(
+            seed=seed or 1, count=count or 3, failure_mode=failure_mode
+        )
         response = self.sut_client.ingest(request)
         self.latest_ingest = response
         self._log(f"ingest {response.accepted} processed={response.processed_events}")
@@ -108,14 +142,18 @@ class DemoState:
         diff = self.latest_diff()
         return {
             "started": self.started,
-            "sut_base_url": None if self.sut_runtime is None else self.sut_runtime.base_url,
+            "sut_base_url": None
+            if self.sut_runtime is None
+            else self.sut_runtime.base_url,
             "logs": list(self.logs[-20:]),
             "metrics": dict(self.metrics),
             "diagnostics": None if diagnostics is None else diagnostics.to_dict(),
             "latest_result": None if result is None else result.to_dict(),
             "latest_ingest": None if ingest is None else ingest.to_dict(),
             "latest_diff": None if diff is None else diff.to_dict(),
-            "seed_request": None if self.seed_request is None else self.seed_request.to_dict(),
+            "seed_request": None
+            if self.seed_request is None
+            else self.seed_request.to_dict(),
         }
 
     def _refresh_diagnostics(self) -> DiagnosticsSnapshot | None:
@@ -127,7 +165,12 @@ class DemoState:
         return self.latest_diagnostics
 
     def _ensure_started(self) -> None:
-        if not self.started or self.sut_runtime is None or self.sut_client is None or self.harness is None:
+        if (
+            not self.started
+            or self.sut_runtime is None
+            or self.sut_client is None
+            or self.harness is None
+        ):
             raise RuntimeError("system not started")
 
     def _summary_for_pass(self) -> Any:
@@ -136,4 +179,6 @@ class DemoState:
         return ValidationSummary(total_checks=3, passed_checks=3, failed_checks=0)
 
     def _log(self, message: str) -> None:
-        self.logs.append(f"{datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z')} {message}")
+        self.logs.append(
+            f"{datetime.now(UTC).isoformat().replace('+00:00', 'Z')} {message}"
+        )

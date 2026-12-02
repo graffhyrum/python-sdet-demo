@@ -28,14 +28,14 @@ class DemoGuiServer:
 
 def create_server(host: str, port: int, state: DemoState) -> ThreadingHTTPServer:
     class Handler(BaseHTTPRequestHandler):
-        def do_GET(self) -> None:  # noqa: N802
+        def do_GET(self) -> None:
             parsed = urlparse(self.path)
             if parsed.path == "/api/state":
                 self._json(state.summary())
                 return
             self._html(_render_page(state))
 
-        def do_POST(self) -> None:  # noqa: N802
+        def do_POST(self) -> None:
             parsed = urlparse(self.path)
             params = parse_qs(self._read_body())
             try:
@@ -50,24 +50,38 @@ def create_server(host: str, port: int, state: DemoState) -> ThreadingHTTPServer
                     state.seed(
                         seed=int(params.get("seed", ["1"])[0]),
                         count=int(params.get("count", ["3"])[0]),
-                        failure_mode=FailureMode(params.get("failure_mode", [FailureMode.NONE.value])[0]),
+                        failure_mode=FailureMode(
+                            params.get("failure_mode", [FailureMode.NONE.value])[0]
+                        ),
                     )
                     banner = "Seed fixture loaded"
                 elif parsed.path == "/run":
-                    suite = ValidationSuite(params.get("suite", [ValidationSuite.RELEASE.value])[0])
+                    suite = ValidationSuite(
+                        params.get("suite", [ValidationSuite.RELEASE.value])[0]
+                    )
                     result = state.run_suite(
                         suite,
                         seed=int(params.get("seed", ["1"])[0]),
                         count=int(params.get("count", ["3"])[0]),
-                        failure_mode=FailureMode(params.get("failure_mode", [FailureMode.NONE.value])[0]),
+                        failure_mode=FailureMode(
+                            params.get("failure_mode", [FailureMode.NONE.value])[0]
+                        ),
                     )
                     banner = _run_banner(result)
                 else:
                     self.send_error(HTTPStatus.NOT_FOUND)
                     return
                 self._html(_render_page(state, banner=banner))
-            except Exception as exc:  # pragma: no cover - surfaced in GUI
-                self._html(_render_page(state, banner=f"Error: {exc}"), status=HTTPStatus.BAD_REQUEST)
+            except (
+                KeyError,
+                RuntimeError,
+                TypeError,
+                ValueError,
+            ) as exc:  # pragma: no cover - surfaced in GUI
+                self._html(
+                    _render_page(state, banner=f"Error: {exc}"),
+                    status=HTTPStatus.BAD_REQUEST,
+                )
 
         def _json(self, payload: dict, status: HTTPStatus = HTTPStatus.OK) -> None:
             data = dumps(payload, sort_keys=True, separators=(",", ":")).encode()
@@ -89,7 +103,7 @@ def create_server(host: str, port: int, state: DemoState) -> ThreadingHTTPServer
             length = int(self.headers.get("Content-Length", "0"))
             return self.rfile.read(length).decode() if length else ""
 
-        def log_message(self, format: str, *args) -> None:  # noqa: A003
+        def log_message(self, format: str, *args) -> None:
             return
 
     return ThreadingHTTPServer((host, port), Handler)
@@ -131,7 +145,7 @@ def _render_page(state: DemoState, banner: str | None = None) -> str:
 <body>
   <h1>Marketing Event Validation Platform</h1>
   <div class=\"banner\">
-    <strong>Status:</strong> <span>{'started' if state.started else 'stopped'}</span>
+    <strong>Status:</strong> <span>{"started" if state.started else "stopped"}</span>
     <span class=\"hint\"> | actions update this page in place</span>
   </div>
   <div id=\"action-banner\" class=\"hint\">{banner_text}</div>
@@ -142,12 +156,12 @@ def _render_page(state: DemoState, banner: str | None = None) -> str:
     <form method=\"post\" action=\"/run\">suite <select name=\"suite\"><option value=\"release\">release</option><option value=\"contract\">contract</option><option value=\"ingest\">ingest</option></select><input name=\"seed\" value=\"1\" size=\"4\"/> <input name=\"count\" value=\"3\" size=\"4\"/> <select name=\"failure_mode\"><option value=\"none\">none</option><option value=\"schema_drift\">schema drift</option><option value=\"duplicate_events\">duplicates</option><option value=\"delayed_writes\">delayed writes</option></select><button type=\"submit\">Run</button></form>
   </div>
   <div class=\"grid\">
-    <div class=\"card\"><h2>Diagnostics</h2><pre>{_pretty(summary['diagnostics'])}</pre></div>
-    <div class=\"card\"><h2>Latest Result</h2><pre>{_pretty(summary['latest_result'])}</pre></div>
-    <div class=\"card\"><h2>Latest Ingest</h2><pre>{_pretty(summary['latest_ingest'])}</pre></div>
-    <div class=\"card\"><h2>Latest Diff</h2><pre>{_pretty(summary['latest_diff'])}</pre></div>
-    <div class=\"card\"><h2>Logs</h2><pre>{_pretty(summary['logs'])}</pre></div>
-    <div class=\"card\"><h2>Metrics</h2><pre>{_pretty(summary['metrics'])}</pre></div>
+    <div class=\"card\"><h2>Diagnostics</h2><pre>{_pretty(summary["diagnostics"])}</pre></div>
+    <div class=\"card\"><h2>Latest Result</h2><pre>{_pretty(summary["latest_result"])}</pre></div>
+    <div class=\"card\"><h2>Latest Ingest</h2><pre>{_pretty(summary["latest_ingest"])}</pre></div>
+    <div class=\"card\"><h2>Latest Diff</h2><pre>{_pretty(summary["latest_diff"])}</pre></div>
+    <div class=\"card\"><h2>Logs</h2><pre>{_pretty(summary["logs"])}</pre></div>
+    <div class=\"card\"><h2>Metrics</h2><pre>{_pretty(summary["metrics"])}</pre></div>
   </div>
 </body>
 </html>"""

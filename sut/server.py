@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from json import dumps, loads
@@ -28,11 +28,15 @@ class SutApiServer:
         return server
 
 
-def create_server(host: str, port: int, pipeline: MarketingEventPipeline | None = None) -> ThreadingHTTPServer:
-    current_pipeline: MarketingEventPipeline = pipeline or MarketingEventPipeline(InMemoryEventStore())
+def create_server(
+    host: str, port: int, pipeline: MarketingEventPipeline | None = None
+) -> ThreadingHTTPServer:
+    current_pipeline: MarketingEventPipeline = pipeline or MarketingEventPipeline(
+        InMemoryEventStore()
+    )
 
     class Handler(BaseHTTPRequestHandler):
-        def do_GET(self) -> None:  # noqa: N802
+        def do_GET(self) -> None:
             if self.path == "/health":
                 diagnostics = current_pipeline.diagnostics()
                 payload = {
@@ -41,7 +45,12 @@ def create_server(host: str, port: int, pipeline: MarketingEventPipeline | None 
                     "database_available": diagnostics.database_available,
                     "status": "ok" if diagnostics.healthy else "degraded",
                 }
-                self._json(payload, HTTPStatus.OK if diagnostics.healthy else HTTPStatus.SERVICE_UNAVAILABLE)
+                self._json(
+                    payload,
+                    HTTPStatus.OK
+                    if diagnostics.healthy
+                    else HTTPStatus.SERVICE_UNAVAILABLE,
+                )
                 return
 
             if self.path == "/diagnostics":
@@ -50,29 +59,43 @@ def create_server(host: str, port: int, pipeline: MarketingEventPipeline | None 
 
             self.send_error(HTTPStatus.NOT_FOUND)
 
-        def do_POST(self) -> None:  # noqa: N802
+        def do_POST(self) -> None:
             if self.path == "/ingest":
                 self._ingest()
                 return
             if self.path == "/flush":
                 flushed = current_pipeline.flush()
-                self._json({"flushed": flushed, "diagnostics": current_pipeline.diagnostics().to_dict()})
+                self._json(
+                    {
+                        "flushed": flushed,
+                        "diagnostics": current_pipeline.diagnostics().to_dict(),
+                    }
+                )
                 return
             self.send_error(HTTPStatus.NOT_FOUND)
 
         def _ingest(self) -> None:
             payload = self._read_json()
             if not isinstance(payload, dict):
-                self._error_response("invalid-request", "request body must be a JSON object", HTTPStatus.BAD_REQUEST)
+                self._error_response(
+                    "invalid-request",
+                    "request body must be a JSON object",
+                    HTTPStatus.BAD_REQUEST,
+                )
                 return
             try:
                 request = IngestRequest.from_dict(payload)
-            except Exception as exc:
-                self._error_response("invalid-request", str(exc), HTTPStatus.BAD_REQUEST)
+            except (KeyError, TypeError, ValueError) as exc:
+                self._error_response(
+                    "invalid-request", str(exc), HTTPStatus.BAD_REQUEST
+                )
                 return
 
             response = current_pipeline.ingest(request)
-            self._json(response.to_dict(), HTTPStatus.OK if response.accepted else HTTPStatus.SERVICE_UNAVAILABLE)
+            self._json(
+                response.to_dict(),
+                HTTPStatus.OK if response.accepted else HTTPStatus.SERVICE_UNAVAILABLE,
+            )
 
         def _read_json(self) -> Any:
             length = int(self.headers.get("Content-Length", "0"))
@@ -83,7 +106,9 @@ def create_server(host: str, port: int, pipeline: MarketingEventPipeline | None 
                 return None
             return loads(raw)
 
-        def _json(self, payload: dict[str, Any], status: HTTPStatus = HTTPStatus.OK) -> None:
+        def _json(
+            self, payload: dict[str, Any], status: HTTPStatus = HTTPStatus.OK
+        ) -> None:
             data = dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
             self.send_response(status)
             self.send_header("Content-Type", "application/json")
@@ -93,11 +118,15 @@ def create_server(host: str, port: int, pipeline: MarketingEventPipeline | None 
 
         def _error_response(self, code: str, message: str, status: HTTPStatus) -> None:
             diagnostics = current_pipeline.diagnostics()
-            emitted_at = diagnostics.telemetry[-1].emitted_at if diagnostics.telemetry else datetime.now(timezone.utc)
+            emitted_at = (
+                diagnostics.telemetry[-1].emitted_at
+                if diagnostics.telemetry
+                else datetime.now(UTC)
+            )
             error = ErrorEnvelope(code=code, message=message, occurred_at=emitted_at)
             self._json(error.to_dict(), status)
 
-        def log_message(self, format: str, *args) -> None:  # noqa: A003
+        def log_message(self, format: str, *args) -> None:
             return
 
     return ThreadingHTTPServer((host, port), Handler)

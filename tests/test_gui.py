@@ -24,7 +24,13 @@ class GuiTests(unittest.TestCase):
         self.server.server_close()
         self.thread.join(timeout=1)
 
-    def _request(self, method: str, path: str, body: str = "", headers: dict[str, str] | None = None):
+    def _request(
+        self,
+        method: str,
+        path: str,
+        body: str = "",
+        headers: dict[str, str] | None = None,
+    ):
         conn = HTTPConnection("127.0.0.1", self.server.server_port, timeout=5)
         conn.request(method, path, body=body, headers=headers or {})
         response = conn.getresponse()
@@ -39,11 +45,21 @@ class GuiTests(unittest.TestCase):
         self.assertIn("Marketing Event Validation Platform", body)
 
     def test_seed_and_run_release_suite(self) -> None:
-        status, body, _ = self._request("POST", "/seed", body="seed=2&count=2", headers={"Content-Type": "application/x-www-form-urlencoded"})
+        status, body, _ = self._request(
+            "POST",
+            "/seed",
+            body="seed=2&count=2",
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+        )
         self.assertEqual(status, 200)
         self.assertIn("Seed fixture loaded", body)
 
-        status, body, _ = self._request("POST", "/run", body="suite=release&seed=2&count=2", headers={"Content-Type": "application/x-www-form-urlencoded"})
+        status, body, _ = self._request(
+            "POST",
+            "/run",
+            body="suite=release&seed=2&count=2",
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+        )
         self.assertEqual(status, 200)
         self.assertIn("Suite result: pass", body)
         self.assertIn("Latest Result", body)
