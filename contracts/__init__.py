@@ -17,8 +17,8 @@ from .models import (
     TelemetryRef,
     ValidationResult,
     ValidationStatus,
-    ValidationSummary,
     ValidationSuite,
+    ValidationSummary,
 )
 
 __all__ = [
@@ -38,6 +38,6 @@ __all__ = [
     "TelemetryRef",
     "ValidationResult",
     "ValidationStatus",
-    "ValidationSummary",
     "ValidationSuite",
+    "ValidationSummary",
 ]

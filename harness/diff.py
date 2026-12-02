@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from typing import Any, Iterable, Sequence
+from collections.abc import Iterable, Sequence
+from typing import Any
 from uuid import uuid4
 
 from contracts import ColumnDiff, DataDiff, DiffSeverity, MismatchSample
@@ -21,7 +22,10 @@ def compare_rows(
     candidate_keys = set(candidate_index)
     shared_keys = sorted(baseline_keys & candidate_keys, key=_key_sort)
 
-    column_names = sorted({name for row in baseline_index.values() for name in row} | {name for row in candidate_index.values() for name in row})
+    column_names = sorted(
+        {name for row in baseline_index.values() for name in row}
+        | {name for row in candidate_index.values() for name in row}
+    )
     column_diffs: list[ColumnDiff] = []
     samples: list[MismatchSample] = []
 
@@ -39,7 +43,9 @@ def compare_rows(
                 if len(samples) < max_samples:
                     samples.append(
                         MismatchSample(
-                            key_values={field: key[idx] for idx, field in enumerate(key_fields)},
+                            key_values={
+                                field: key[idx] for idx, field in enumerate(key_fields)
+                            },
                             baseline_row=left,
                             candidate_row=right,
                         )
@@ -83,14 +89,18 @@ def compare_rows(
         candidate_row_count=len(candidate_rows),
         column_diffs=tuple(column_diffs),
         samples=tuple(samples),
-        drilldown_query=_build_drilldown_query(entity_name, key_fields, baseline_index, candidate_index),
+        drilldown_query=_build_drilldown_query(
+            entity_name, key_fields, baseline_index, candidate_index
+        ),
         severity=_severity_for(column_diffs, baseline_rows, candidate_rows),
         baseline_snapshot_id=uuid4(),
         candidate_snapshot_id=uuid4(),
     )
 
 
-def _index_rows(rows: Sequence[Any], key_fields: Sequence[str]) -> dict[tuple[Any, ...], dict[str, Any]]:
+def _index_rows(
+    rows: Sequence[Any], key_fields: Sequence[str]
+) -> dict[tuple[Any, ...], dict[str, Any]]:
     indexed: dict[tuple[Any, ...], dict[str, Any]] = {}
     for row in rows:
         payload = _row_payload(row)
@@ -123,12 +133,20 @@ def _build_drilldown_query(
         sample_row = next(iter(candidate_index.values()), None)
     if sample_row is None:
         return None
-    predicates = [f"{field} = '{sample_row.get(field)}'" for field in key_fields if field in sample_row]
+    predicates = [
+        f"{field} = '{sample_row.get(field)}'"
+        for field in key_fields
+        if field in sample_row
+    ]
     where_clause = " and ".join(predicates) if predicates else "1 = 1"
     return f"select * from {entity_name} where {where_clause}"
 
 
-def _severity_for(column_diffs: Iterable[ColumnDiff], baseline_rows: Sequence[Any], candidate_rows: Sequence[Any]) -> DiffSeverity:
+def _severity_for(
+    column_diffs: Iterable[ColumnDiff],
+    baseline_rows: Sequence[Any],
+    candidate_rows: Sequence[Any],
+) -> DiffSeverity:
     if len(baseline_rows) != len(candidate_rows):
         return DiffSeverity.ERROR
     if any(diff.severity is DiffSeverity.ERROR for diff in column_diffs):

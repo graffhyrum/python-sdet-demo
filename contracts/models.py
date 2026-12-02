@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field, fields, is_dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import Enum
 from json import dumps, loads
 from typing import Any, Self, cast
@@ -75,7 +75,10 @@ def _ensure_optional_str(value: Any, field_name: str) -> str | None:
 
 
 def _ensure_int(value: Any, field_name: str, *, minimum: int | None = None) -> int:
-    _require(isinstance(value, int) and not isinstance(value, bool), f"{field_name} must be an integer")
+    _require(
+        isinstance(value, int) and not isinstance(value, bool),
+        f"{field_name} must be an integer",
+    )
     if minimum is not None:
         _require(value >= minimum, f"{field_name} must be >= {minimum}")
     return value
@@ -96,13 +99,16 @@ def _ensure_datetime(value: Any, field_name: str) -> datetime:
         dt = value
     elif isinstance(value, str):
         try:
-            dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            dt = datetime.fromisoformat(value)
         except ValueError as exc:
             raise _ContractError(f"{field_name} must be an ISO-8601 datetime") from exc
     else:
         raise _ContractError(f"{field_name} must be a datetime or ISO-8601 string")
-    _require(dt.tzinfo is not None and dt.utcoffset() is not None, f"{field_name} must be timezone-aware")
-    return dt.astimezone(timezone.utc)
+    _require(
+        dt.tzinfo is not None and dt.utcoffset() is not None,
+        f"{field_name} must be timezone-aware",
+    )
+    return dt.astimezone(UTC)
 
 
 def _normalize_mapping(value: Any, field_name: str) -> dict[str, Any]:
@@ -116,7 +122,7 @@ def _serialize(value: Any) -> Any:
     if isinstance(value, UUID):
         return str(value)
     if isinstance(value, datetime):
-        dt = value.astimezone(timezone.utc)
+        dt = value.astimezone(UTC)
         return dt.isoformat().replace("+00:00", "Z")
     if is_dataclass(value):
         return cast(Any, value).to_dict()
@@ -164,7 +170,9 @@ class MarketingEvent(ContractModel):
     schema_version: str = "1.0"
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "attributes", _normalize_mapping(self.attributes, "attributes"))
+        object.__setattr__(
+            self, "attributes", _normalize_mapping(self.attributes, "attributes")
+        )
         _require(self.sequence_number >= 0, "sequence_number must be >= 0")
         _ensure_str(self.campaign_id, "campaign_id")
         _ensure_str(self.customer_id, "customer_id")
@@ -179,7 +187,9 @@ class MarketingEvent(ContractModel):
         return cls(
             event_id=_ensure_uuid(data["event_id"], "event_id"),
             batch_id=_ensure_uuid(data["batch_id"], "batch_id"),
-            sequence_number=_ensure_int(data["sequence_number"], "sequence_number", minimum=0),
+            sequence_number=_ensure_int(
+                data["sequence_number"], "sequence_number", minimum=0
+            ),
             event_type=EventType(data["event_type"]),
             campaign_id=_ensure_str(data["campaign_id"], "campaign_id"),
             customer_id=_ensure_str(data["customer_id"], "customer_id"),
@@ -188,7 +198,9 @@ class MarketingEvent(ContractModel):
             source_system=_ensure_str(data["source_system"], "source_system"),
             channel=_ensure_str(data["channel"], "channel"),
             attributes=_normalize_mapping(data.get("attributes", {}), "attributes"),
-            schema_version=_ensure_str(data.get("schema_version", "1.0"), "schema_version"),
+            schema_version=_ensure_str(
+                data.get("schema_version", "1.0"), "schema_version"
+            ),
         )
 
 
@@ -198,7 +210,7 @@ class IngestRequest(ContractModel):
     idempotency_key: str = ""
     source_system: str = ""
     pipeline_version: str = "1.0"
-    submitted_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    submitted_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     events: tuple[MarketingEvent, ...] = field(default_factory=tuple)
     failure_mode: FailureMode = FailureMode.NONE
     schema_version: str = "1.0"
@@ -210,7 +222,10 @@ class IngestRequest(ContractModel):
         _ensure_str(self.pipeline_version, "pipeline_version")
         _ensure_datetime(self.submitted_at, "submitted_at")
         _ensure_str(self.schema_version, "schema_version")
-        _require(all(isinstance(event, MarketingEvent) for event in self.events), "events must contain MarketingEvent items")
+        _require(
+            all(isinstance(event, MarketingEvent) for event in self.events),
+            "events must contain MarketingEvent items",
+        )
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Self:
@@ -218,11 +233,19 @@ class IngestRequest(ContractModel):
             request_id=_ensure_uuid(data.get("request_id", uuid4()), "request_id"),
             idempotency_key=_ensure_str(data["idempotency_key"], "idempotency_key"),
             source_system=_ensure_str(data["source_system"], "source_system"),
-            pipeline_version=_ensure_str(data.get("pipeline_version", "1.0"), "pipeline_version"),
-            submitted_at=_ensure_datetime(data.get("submitted_at", datetime.now(timezone.utc)), "submitted_at"),
-            events=tuple(MarketingEvent.from_dict(item) for item in data.get("events", [])),
+            pipeline_version=_ensure_str(
+                data.get("pipeline_version", "1.0"), "pipeline_version"
+            ),
+            submitted_at=_ensure_datetime(
+                data.get("submitted_at", datetime.now(UTC)), "submitted_at"
+            ),
+            events=tuple(
+                MarketingEvent.from_dict(item) for item in data.get("events", [])
+            ),
             failure_mode=FailureMode(data.get("failure_mode", FailureMode.NONE.value)),
-            schema_version=_ensure_str(data.get("schema_version", "1.0"), "schema_version"),
+            schema_version=_ensure_str(
+                data.get("schema_version", "1.0"), "schema_version"
+            ),
         )
 
 
@@ -251,7 +274,9 @@ class TelemetryRef(ContractModel):
             span_id=_ensure_str(data["span_id"], "span_id"),
             stage=PipelineStage(data["stage"]),
             emitted_at=_ensure_datetime(data["emitted_at"], "emitted_at"),
-            parent_span_id=_ensure_optional_str(data.get("parent_span_id"), "parent_span_id"),
+            parent_span_id=_ensure_optional_str(
+                data.get("parent_span_id"), "parent_span_id"
+            ),
             labels=_normalize_mapping(data.get("labels", {}), "labels"),
         )
 
@@ -293,7 +318,10 @@ class ErrorEnvelope(ContractModel):
         _ensure_str(self.message, "message")
         _ensure_datetime(self.occurred_at, "occurred_at")
         _ensure_optional_str(self.trace_id, "trace_id")
-        _require(all(isinstance(item, ErrorField) for item in self.field_errors), "field_errors must contain ErrorField items")
+        _require(
+            all(isinstance(item, ErrorField) for item in self.field_errors),
+            "field_errors must contain ErrorField items",
+        )
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Self:
@@ -301,11 +329,15 @@ class ErrorEnvelope(ContractModel):
             code=_ensure_str(data["code"], "code"),
             message=_ensure_str(data["message"], "message"),
             occurred_at=_ensure_datetime(data["occurred_at"], "occurred_at"),
-            request_id=_ensure_uuid(data["request_id"], "request_id") if data.get("request_id") is not None else None,
+            request_id=_ensure_uuid(data["request_id"], "request_id")
+            if data.get("request_id") is not None
+            else None,
             trace_id=_ensure_optional_str(data.get("trace_id"), "trace_id"),
             retryable=bool(data.get("retryable", False)),
             details=_normalize_mapping(data.get("details", {}), "details"),
-            field_errors=tuple(ErrorField.from_dict(item) for item in data.get("field_errors", [])),
+            field_errors=tuple(
+                ErrorField.from_dict(item) for item in data.get("field_errors", [])
+            ),
         )
 
 
@@ -327,7 +359,9 @@ class ColumnDiff(ContractModel):
             column_name=_ensure_str(data["column_name"], "column_name"),
             baseline_value=data.get("baseline_value"),
             candidate_value=data.get("candidate_value"),
-            mismatch_count=_ensure_int(data.get("mismatch_count", 1), "mismatch_count", minimum=0),
+            mismatch_count=_ensure_int(
+                data.get("mismatch_count", 1), "mismatch_count", minimum=0
+            ),
             severity=DiffSeverity(data.get("severity", DiffSeverity.ERROR.value)),
         )
 
@@ -339,16 +373,28 @@ class MismatchSample(ContractModel):
     candidate_row: dict[str, Any]
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "key_values", _normalize_mapping(self.key_values, "key_values"))
-        object.__setattr__(self, "baseline_row", _normalize_mapping(self.baseline_row, "baseline_row"))
-        object.__setattr__(self, "candidate_row", _normalize_mapping(self.candidate_row, "candidate_row"))
+        object.__setattr__(
+            self, "key_values", _normalize_mapping(self.key_values, "key_values")
+        )
+        object.__setattr__(
+            self, "baseline_row", _normalize_mapping(self.baseline_row, "baseline_row")
+        )
+        object.__setattr__(
+            self,
+            "candidate_row",
+            _normalize_mapping(self.candidate_row, "candidate_row"),
+        )
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Self:
         return cls(
             key_values=_normalize_mapping(data.get("key_values", {}), "key_values"),
-            baseline_row=_normalize_mapping(data.get("baseline_row", {}), "baseline_row"),
-            candidate_row=_normalize_mapping(data.get("candidate_row", {}), "candidate_row"),
+            baseline_row=_normalize_mapping(
+                data.get("baseline_row", {}), "baseline_row"
+            ),
+            candidate_row=_normalize_mapping(
+                data.get("candidate_row", {}), "candidate_row"
+            ),
         )
 
 
@@ -371,8 +417,14 @@ class DataDiff(ContractModel):
         _ensure_int(self.baseline_row_count, "baseline_row_count", minimum=0)
         _ensure_int(self.candidate_row_count, "candidate_row_count", minimum=0)
         _ensure_optional_str(self.drilldown_query, "drilldown_query")
-        _require(all(isinstance(item, ColumnDiff) for item in self.column_diffs), "column_diffs must contain ColumnDiff items")
-        _require(all(isinstance(item, MismatchSample) for item in self.samples), "samples must contain MismatchSample items")
+        _require(
+            all(isinstance(item, ColumnDiff) for item in self.column_diffs),
+            "column_diffs must contain ColumnDiff items",
+        )
+        _require(
+            all(isinstance(item, MismatchSample) for item in self.samples),
+            "samples must contain MismatchSample items",
+        )
 
     @property
     def row_delta(self) -> int:
@@ -382,14 +434,32 @@ class DataDiff(ContractModel):
     def from_dict(cls, data: dict[str, Any]) -> Self:
         return cls(
             entity_name=_ensure_str(data["entity_name"], "entity_name"),
-            baseline_row_count=_ensure_int(data["baseline_row_count"], "baseline_row_count", minimum=0),
-            candidate_row_count=_ensure_int(data["candidate_row_count"], "candidate_row_count", minimum=0),
-            column_diffs=tuple(ColumnDiff.from_dict(item) for item in data.get("column_diffs", [])),
-            samples=tuple(MismatchSample.from_dict(item) for item in data.get("samples", [])),
-            drilldown_query=_ensure_optional_str(data.get("drilldown_query"), "drilldown_query"),
+            baseline_row_count=_ensure_int(
+                data["baseline_row_count"], "baseline_row_count", minimum=0
+            ),
+            candidate_row_count=_ensure_int(
+                data["candidate_row_count"], "candidate_row_count", minimum=0
+            ),
+            column_diffs=tuple(
+                ColumnDiff.from_dict(item) for item in data.get("column_diffs", [])
+            ),
+            samples=tuple(
+                MismatchSample.from_dict(item) for item in data.get("samples", [])
+            ),
+            drilldown_query=_ensure_optional_str(
+                data.get("drilldown_query"), "drilldown_query"
+            ),
             severity=DiffSeverity(data.get("severity", DiffSeverity.ERROR.value)),
-            baseline_snapshot_id=_ensure_uuid(data["baseline_snapshot_id"], "baseline_snapshot_id") if data.get("baseline_snapshot_id") is not None else None,
-            candidate_snapshot_id=_ensure_uuid(data["candidate_snapshot_id"], "candidate_snapshot_id") if data.get("candidate_snapshot_id") is not None else None,
+            baseline_snapshot_id=_ensure_uuid(
+                data["baseline_snapshot_id"], "baseline_snapshot_id"
+            )
+            if data.get("baseline_snapshot_id") is not None
+            else None,
+            candidate_snapshot_id=_ensure_uuid(
+                data["candidate_snapshot_id"], "candidate_snapshot_id"
+            )
+            if data.get("candidate_snapshot_id") is not None
+            else None,
         )
 
 
@@ -405,15 +475,25 @@ class ValidationSummary(ContractModel):
         _ensure_int(self.passed_checks, "passed_checks", minimum=0)
         _ensure_int(self.failed_checks, "failed_checks", minimum=0)
         _ensure_int(self.skipped_checks, "skipped_checks", minimum=0)
-        _require(self.total_checks >= self.passed_checks + self.failed_checks + self.skipped_checks, "total_checks must cover passed + failed + skipped")
+        _require(
+            self.total_checks
+            >= self.passed_checks + self.failed_checks + self.skipped_checks,
+            "total_checks must cover passed + failed + skipped",
+        )
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Self:
         return cls(
             total_checks=_ensure_int(data["total_checks"], "total_checks", minimum=0),
-            passed_checks=_ensure_int(data["passed_checks"], "passed_checks", minimum=0),
-            failed_checks=_ensure_int(data["failed_checks"], "failed_checks", minimum=0),
-            skipped_checks=_ensure_int(data.get("skipped_checks", 0), "skipped_checks", minimum=0),
+            passed_checks=_ensure_int(
+                data["passed_checks"], "passed_checks", minimum=0
+            ),
+            failed_checks=_ensure_int(
+                data["failed_checks"], "failed_checks", minimum=0
+            ),
+            skipped_checks=_ensure_int(
+                data.get("skipped_checks", 0), "skipped_checks", minimum=0
+            ),
         )
 
 
@@ -441,11 +521,25 @@ class ValidationResult(ContractModel):
         _ensure_str(self.candidate_version, "candidate_version")
         _ensure_datetime(self.started_at, "started_at")
         _ensure_datetime(self.finished_at, "finished_at")
-        _require(self.finished_at >= self.started_at, "finished_at must be >= started_at")
-        _require(isinstance(self.summary, ValidationSummary), "summary must be a ValidationSummary")
-        _require(all(isinstance(item, DataDiff) for item in self.diffs), "diffs must contain DataDiff items")
-        _require(all(isinstance(item, TelemetryRef) for item in self.telemetry), "telemetry must contain TelemetryRef items")
-        _require(all(isinstance(item, ErrorEnvelope) for item in self.errors), "errors must contain ErrorEnvelope items")
+        _require(
+            self.finished_at >= self.started_at, "finished_at must be >= started_at"
+        )
+        _require(
+            isinstance(self.summary, ValidationSummary),
+            "summary must be a ValidationSummary",
+        )
+        _require(
+            all(isinstance(item, DataDiff) for item in self.diffs),
+            "diffs must contain DataDiff items",
+        )
+        _require(
+            all(isinstance(item, TelemetryRef) for item in self.telemetry),
+            "telemetry must contain TelemetryRef items",
+        )
+        _require(
+            all(isinstance(item, ErrorEnvelope) for item in self.errors),
+            "errors must contain ErrorEnvelope items",
+        )
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Self:
@@ -455,13 +549,19 @@ class ValidationResult(ContractModel):
             suite=ValidationSuite(data["suite"]),
             status=ValidationStatus(data["status"]),
             baseline_version=_ensure_str(data["baseline_version"], "baseline_version"),
-            candidate_version=_ensure_str(data["candidate_version"], "candidate_version"),
+            candidate_version=_ensure_str(
+                data["candidate_version"], "candidate_version"
+            ),
             started_at=_ensure_datetime(data["started_at"], "started_at"),
             finished_at=_ensure_datetime(data["finished_at"], "finished_at"),
             summary=ValidationSummary.from_dict(data["summary"]),
             diffs=tuple(DataDiff.from_dict(item) for item in data.get("diffs", [])),
-            telemetry=tuple(TelemetryRef.from_dict(item) for item in data.get("telemetry", [])),
-            errors=tuple(ErrorEnvelope.from_dict(item) for item in data.get("errors", [])),
+            telemetry=tuple(
+                TelemetryRef.from_dict(item) for item in data.get("telemetry", [])
+            ),
+            errors=tuple(
+                ErrorEnvelope.from_dict(item) for item in data.get("errors", [])
+            ),
         )
 
 
@@ -472,7 +572,7 @@ class IngestResponse(ContractModel):
     processed_events: int
     persisted_events: int
     failure_mode: FailureMode = FailureMode.NONE
-    completed_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    completed_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     telemetry: tuple[TelemetryRef, ...] = field(default_factory=tuple)
     error: ErrorEnvelope | None = None
 
@@ -481,21 +581,36 @@ class IngestResponse(ContractModel):
         _ensure_datetime(self.completed_at, "completed_at")
         _ensure_int(self.processed_events, "processed_events", minimum=0)
         _ensure_int(self.persisted_events, "persisted_events", minimum=0)
-        _require(all(isinstance(item, TelemetryRef) for item in self.telemetry), "telemetry must contain TelemetryRef items")
+        _require(
+            all(isinstance(item, TelemetryRef) for item in self.telemetry),
+            "telemetry must contain TelemetryRef items",
+        )
         if self.error is not None:
-            _require(isinstance(self.error, ErrorEnvelope), "error must be an ErrorEnvelope")
+            _require(
+                isinstance(self.error, ErrorEnvelope), "error must be an ErrorEnvelope"
+            )
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Self:
         return cls(
             request_id=_ensure_uuid(data["request_id"], "request_id"),
             accepted=bool(data["accepted"]),
-            processed_events=_ensure_int(data.get("processed_events", 0), "processed_events", minimum=0),
-            persisted_events=_ensure_int(data.get("persisted_events", 0), "persisted_events", minimum=0),
+            processed_events=_ensure_int(
+                data.get("processed_events", 0), "processed_events", minimum=0
+            ),
+            persisted_events=_ensure_int(
+                data.get("persisted_events", 0), "persisted_events", minimum=0
+            ),
             failure_mode=FailureMode(data.get("failure_mode", FailureMode.NONE.value)),
-            completed_at=_ensure_datetime(data.get("completed_at", datetime.now(timezone.utc)), "completed_at"),
-            telemetry=tuple(TelemetryRef.from_dict(item) for item in data.get("telemetry", [])),
-            error=ErrorEnvelope.from_dict(data["error"]) if data.get("error") is not None else None,
+            completed_at=_ensure_datetime(
+                data.get("completed_at", datetime.now(UTC)), "completed_at"
+            ),
+            telemetry=tuple(
+                TelemetryRef.from_dict(item) for item in data.get("telemetry", [])
+            ),
+            error=ErrorEnvelope.from_dict(data["error"])
+            if data.get("error") is not None
+            else None,
         )
 
 
@@ -518,9 +633,15 @@ class DiagnosticsSnapshot(ContractModel):
         _ensure_int(self.pending_writes, "pending_writes", minimum=0)
         _ensure_int(self.total_ingested_events, "total_ingested_events", minimum=0)
         _ensure_int(self.total_persisted_events, "total_persisted_events", minimum=0)
-        _require(all(isinstance(item, TelemetryRef) for item in self.telemetry), "telemetry must contain TelemetryRef items")
+        _require(
+            all(isinstance(item, TelemetryRef) for item in self.telemetry),
+            "telemetry must contain TelemetryRef items",
+        )
         if self.last_error is not None:
-            _require(isinstance(self.last_error, ErrorEnvelope), "last_error must be an ErrorEnvelope")
+            _require(
+                isinstance(self.last_error, ErrorEnvelope),
+                "last_error must be an ErrorEnvelope",
+            )
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Self:
@@ -528,11 +649,27 @@ class DiagnosticsSnapshot(ContractModel):
             service_name=_ensure_str(data["service_name"], "service_name"),
             healthy=bool(data["healthy"]),
             database_available=bool(data["database_available"]),
-            pending_writes=_ensure_int(data.get("pending_writes", 0), "pending_writes", minimum=0),
-            total_ingested_events=_ensure_int(data.get("total_ingested_events", 0), "total_ingested_events", minimum=0),
-            total_persisted_events=_ensure_int(data.get("total_persisted_events", 0), "total_persisted_events", minimum=0),
-            active_failure_mode=FailureMode(data.get("active_failure_mode", FailureMode.NONE.value)),
-            last_request_id=_ensure_uuid(data["last_request_id"], "last_request_id") if data.get("last_request_id") is not None else None,
-            last_error=ErrorEnvelope.from_dict(data["last_error"]) if data.get("last_error") is not None else None,
-            telemetry=tuple(TelemetryRef.from_dict(item) for item in data.get("telemetry", [])),
+            pending_writes=_ensure_int(
+                data.get("pending_writes", 0), "pending_writes", minimum=0
+            ),
+            total_ingested_events=_ensure_int(
+                data.get("total_ingested_events", 0), "total_ingested_events", minimum=0
+            ),
+            total_persisted_events=_ensure_int(
+                data.get("total_persisted_events", 0),
+                "total_persisted_events",
+                minimum=0,
+            ),
+            active_failure_mode=FailureMode(
+                data.get("active_failure_mode", FailureMode.NONE.value)
+            ),
+            last_request_id=_ensure_uuid(data["last_request_id"], "last_request_id")
+            if data.get("last_request_id") is not None
+            else None,
+            last_error=ErrorEnvelope.from_dict(data["last_error"])
+            if data.get("last_error") is not None
+            else None,
+            telemetry=tuple(
+                TelemetryRef.from_dict(item) for item in data.get("telemetry", [])
+            ),
         )

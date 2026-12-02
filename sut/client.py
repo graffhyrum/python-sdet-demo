@@ -33,7 +33,12 @@ class SutApiClient:
 
     def _post(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
         body = dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
-        req = Request(self.base_url + path, data=body, method="POST", headers={"Content-Type": "application/json"})
+        req = Request(
+            self.base_url + path,
+            data=body,
+            method="POST",
+            headers={"Content-Type": "application/json"},
+        )
         return self._request(req)
 
     def _request(self, request: Request) -> dict[str, Any]:

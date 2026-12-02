@@ -7,7 +7,12 @@ import unittest
 from http.client import HTTPConnection
 
 from contracts import FailureMode
-from sut import InMemoryEventStore, MarketingEventPipeline, SutApiServer, build_ingest_request, create_server
+from sut import (
+    InMemoryEventStore,
+    MarketingEventPipeline,
+    build_ingest_request,
+    create_server,
+)
 
 
 class SutApiTests(unittest.TestCase):
@@ -44,7 +49,9 @@ class SutApiTests(unittest.TestCase):
         self.assertEqual(diagnostics["service_name"], "marketing-event-sut")
 
     def test_ingest_and_flush(self) -> None:
-        request = build_ingest_request(seed=31, count=2, failure_mode=FailureMode.DELAYED_WRITES)
+        request = build_ingest_request(
+            seed=31, count=2, failure_mode=FailureMode.DELAYED_WRITES
+        )
         status, payload = self._request("POST", "/ingest", body=request.to_json())
         self.assertEqual(status, 200)
         response = json.loads(payload)

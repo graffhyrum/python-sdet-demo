@@ -11,7 +11,12 @@ class SqlStoreTests(unittest.TestCase):
         conn = sqlite3.connect(":memory:")
         store = DbApiEventStore(conn)
 
-        row = store.write("marketing_events", build_ingest_request(seed=21, count=0).request_id, {"event_id": "1"}, pending=True)
+        row = store.write(
+            "marketing_events",
+            build_ingest_request(seed=21, count=0).request_id,
+            {"event_id": "1"},
+            pending=True,
+        )
 
         self.assertEqual(store.snapshot()["pending_rows"], 1)
         self.assertEqual(len(store.rows()), 1)

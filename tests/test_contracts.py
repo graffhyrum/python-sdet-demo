@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
-from uuid import UUID
 import unittest
+from datetime import UTC, datetime
+from uuid import UUID
 
 from contracts import (
     ColumnDiff,
@@ -20,8 +20,8 @@ from contracts import (
     TelemetryRef,
     ValidationResult,
     ValidationStatus,
-    ValidationSummary,
     ValidationSuite,
+    ValidationSummary,
 )
 
 
@@ -34,8 +34,8 @@ class ContractModelTests(unittest.TestCase):
             event_type=EventType.CLICK,
             campaign_id="cmp-001",
             customer_id="cust-001",
-            occurred_at=datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc),
-            received_at=datetime(2026, 1, 1, 12, 0, 1, tzinfo=timezone.utc),
+            occurred_at=datetime(2026, 1, 1, 12, 0, tzinfo=UTC),
+            received_at=datetime(2026, 1, 1, 12, 0, 1, tzinfo=UTC),
             source_system="ads-api",
             channel="email",
             attributes={"region": "us-east-1"},
@@ -50,7 +50,7 @@ class ContractModelTests(unittest.TestCase):
             idempotency_key="idem-001",
             source_system="gui",
             pipeline_version="1.0",
-            submitted_at=datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc),
+            submitted_at=datetime(2026, 1, 1, 12, 0, tzinfo=UTC),
             events=(),
             failure_mode=FailureMode.NONE,
         )
@@ -69,7 +69,7 @@ class ContractModelTests(unittest.TestCase):
                     trace_id="trace-1",
                     span_id="span-1",
                     stage=PipelineStage.INGEST,
-                    emitted_at=datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc),
+                    emitted_at=datetime(2026, 1, 1, 12, 0, tzinfo=UTC),
                 ),
             ),
         )
@@ -93,8 +93,18 @@ class ContractModelTests(unittest.TestCase):
             entity_name="marketing_events",
             baseline_row_count=10,
             candidate_row_count=11,
-            column_diffs=(ColumnDiff(column_name="customer_id", baseline_value="a", candidate_value="b"),),
-            samples=(MismatchSample(key_values={"event_id": "1"}, baseline_row={"customer_id": "a"}, candidate_row={"customer_id": "b"}),),
+            column_diffs=(
+                ColumnDiff(
+                    column_name="customer_id", baseline_value="a", candidate_value="b"
+                ),
+            ),
+            samples=(
+                MismatchSample(
+                    key_values={"event_id": "1"},
+                    baseline_row={"customer_id": "a"},
+                    candidate_row={"customer_id": "b"},
+                ),
+            ),
             drilldown_query="select * from marketing_events where event_id = '1'",
         )
         telemetry = TelemetryRef(
@@ -102,7 +112,7 @@ class ContractModelTests(unittest.TestCase):
             trace_id="trace-1",
             span_id="span-1",
             stage=PipelineStage.COMPLETE,
-            emitted_at=datetime(2026, 1, 1, 12, 1, tzinfo=timezone.utc),
+            emitted_at=datetime(2026, 1, 1, 12, 1, tzinfo=UTC),
         )
         result = ValidationResult(
             run_id=UUID("55555555-5555-5555-5555-555555555555"),
@@ -111,8 +121,8 @@ class ContractModelTests(unittest.TestCase):
             status=ValidationStatus.FAIL,
             baseline_version="1.0.0",
             candidate_version="1.1.0",
-            started_at=datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc),
-            finished_at=datetime(2026, 1, 1, 12, 5, tzinfo=timezone.utc),
+            started_at=datetime(2026, 1, 1, 12, 0, tzinfo=UTC),
+            finished_at=datetime(2026, 1, 1, 12, 5, tzinfo=UTC),
             summary=ValidationSummary(total_checks=3, passed_checks=2, failed_checks=1),
             diffs=(diff,),
             telemetry=(telemetry,),
@@ -120,7 +130,7 @@ class ContractModelTests(unittest.TestCase):
                 ErrorEnvelope(
                     code="data-diff",
                     message="row count changed",
-                    occurred_at=datetime(2026, 1, 1, 12, 5, tzinfo=timezone.utc),
+                    occurred_at=datetime(2026, 1, 1, 12, 5, tzinfo=UTC),
                     field_errors=(ErrorField(field="row_count", issue="mismatch"),),
                 ),
             ),

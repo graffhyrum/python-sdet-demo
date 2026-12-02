@@ -1,11 +1,11 @@
 from __future__ import annotations
 
+import sqlite3
 from dataclasses import dataclass
+from json import dumps, loads
 from threading import Lock
 from typing import Any, Protocol, runtime_checkable
 from uuid import UUID, uuid4
-import sqlite3
-from json import dumps, loads
 
 
 class StoreUnavailableError(RuntimeError):
@@ -27,7 +27,14 @@ class EventStore(Protocol):
 
     def set_available(self, value: bool) -> None: ...
 
-    def write(self, table_name: str, request_id: UUID, payload: dict[str, Any], *, pending: bool = False) -> StoredRow: ...
+    def write(
+        self,
+        table_name: str,
+        request_id: UUID,
+        payload: dict[str, Any],
+        *,
+        pending: bool = False,
+    ) -> StoredRow: ...
 
     def flush(self) -> int: ...
 
@@ -51,11 +58,23 @@ class InMemoryEventStore:
         with self._lock:
             self._available = value
 
-    def write(self, table_name: str, request_id: UUID, payload: dict[str, Any], *, pending: bool = False) -> StoredRow:
+    def write(
+        self,
+        table_name: str,
+        request_id: UUID,
+        payload: dict[str, Any],
+        *,
+        pending: bool = False,
+    ) -> StoredRow:
         with self._lock:
             if not self._available:
                 raise StoreUnavailableError("store is unavailable")
-            row = StoredRow(table_name=table_name, request_id=request_id, row_id=uuid4(), payload=dict(payload))
+            row = StoredRow(
+                table_name=table_name,
+                request_id=request_id,
+                row_id=uuid4(),
+                payload=dict(payload),
+            )
             (self._pending if pending else self._committed).append(row)
             return row
 
@@ -88,7 +107,9 @@ class DbApiEventStore:
     This is compatible with SQLite for tests and MySQL for real runs.
     """
 
-    def __init__(self, connection: sqlite3.Connection, *, table_name: str = "marketing_events") -> None:
+    def __init__(
+        self, connection: sqlite3.Connection, *, table_name: str = "marketing_events"
+    ) -> None:
         self._lock = Lock()
         self._connection = connection
         self._table_name = table_name
@@ -103,26 +124,48 @@ class DbApiEventStore:
         with self._lock:
             self._available = value
 
-    def write(self, table_name: str, request_id: UUID, payload: dict[str, Any], *, pending: bool = False) -> StoredRow:
+    def write(
+        self,
+        table_name: str,
+        request_id: UUID,
+        payload: dict[str, Any],
+        *,
+        pending: bool = False,
+    ) -> StoredRow:
         with self._lock:
             if not self._available:
                 raise StoreUnavailableError("store is unavailable")
-            row = StoredRow(table_name=table_name, request_id=request_id, row_id=uuid4(), payload=dict(payload))
+            row = StoredRow(
+                table_name=table_name,
+                request_id=request_id,
+                row_id=uuid4(),
+                payload=dict(payload),
+            )
             self._connection.execute(
                 """
                 INSERT INTO event_rows (row_id, request_id, table_name, payload, pending)
                 VALUES (?, ?, ?, ?, ?)
                 """,
-                (str(row.row_id), str(row.request_id), row.table_name, dumps(row.payload, sort_keys=True, separators=(",", ":")), 1 if pending else 0),
+                (
+                    str(row.row_id),
+                    str(row.request_id),
+                    row.table_name,
+                    dumps(row.payload, sort_keys=True, separators=(",", ":")),
+                    1 if pending else 0,
+                ),
             )
             self._connection.commit()
             return row
 
     def flush(self) -> int:
         with self._lock:
-            cursor = self._connection.execute("SELECT COUNT(*) FROM event_rows WHERE pending = 1")
+            cursor = self._connection.execute(
+                "SELECT COUNT(*) FROM event_rows WHERE pending = 1"
+            )
             (flushed,) = cursor.fetchone()
-            self._connection.execute("UPDATE event_rows SET pending = 0 WHERE pending = 1")
+            self._connection.execute(
+                "UPDATE event_rows SET pending = 0 WHERE pending = 1"
+            )
             self._connection.commit()
             return int(flushed)
 
@@ -149,8 +192,12 @@ class DbApiEventStore:
 
     def snapshot(self) -> dict[str, int]:
         with self._lock:
-            committed_cursor = self._connection.execute("SELECT COUNT(*) FROM event_rows WHERE pending = 0")
-            pending_cursor = self._connection.execute("SELECT COUNT(*) FROM event_rows WHERE pending = 1")
+            committed_cursor = self._connection.execute(
+                "SELECT COUNT(*) FROM event_rows WHERE pending = 0"
+            )
+            pending_cursor = self._connection.execute(
+                "SELECT COUNT(*) FROM event_rows WHERE pending = 1"
+            )
             (committed_rows,) = committed_cursor.fetchone()
             (pending_rows,) = pending_cursor.fetchone()
             return {

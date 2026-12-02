@@ -24,8 +24,12 @@ class HarnessTests(unittest.TestCase):
         self.assertEqual(diff.baseline_row_count, 2)
         self.assertEqual(diff.candidate_row_count, 3)
         self.assertGreaterEqual(diff.row_delta, 1)
-        self.assertTrue(any(item.column_name == "campaign_id" for item in diff.column_diffs))
-        self.assertTrue(any(item.column_name == "missing_in_baseline" for item in diff.column_diffs))
+        self.assertTrue(
+            any(item.column_name == "campaign_id" for item in diff.column_diffs)
+        )
+        self.assertTrue(
+            any(item.column_name == "missing_in_baseline" for item in diff.column_diffs)
+        )
 
     def test_release_validation_passes_for_same_data(self) -> None:
         harness = ValidationHarness()
@@ -38,7 +42,9 @@ class HarnessTests(unittest.TestCase):
 
     def test_release_validation_fails_for_drift_mode(self) -> None:
         harness = ValidationHarness()
-        result = harness.run_release_validation(seed=13, count=2, failure_mode=FailureMode.SCHEMA_DRIFT)
+        result = harness.run_release_validation(
+            seed=13, count=2, failure_mode=FailureMode.SCHEMA_DRIFT
+        )
 
         self.assertEqual(result.status, ValidationStatus.FAIL)
         self.assertGreater(result.diffs[0].column_diffs[0].mismatch_count, 0)

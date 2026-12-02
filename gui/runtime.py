@@ -15,12 +15,17 @@ class SutRuntime:
     base_url: str
 
     @classmethod
-    def start(cls) -> "SutRuntime":
+    def start(cls) -> SutRuntime:
         pipeline = MarketingEventPipeline()
         server = create_server("127.0.0.1", 0, pipeline)
         thread = Thread(target=server.serve_forever, daemon=True)
         thread.start()
-        return cls(pipeline=pipeline, server=server, thread=thread, base_url=f"http://127.0.0.1:{server.server_port}")
+        return cls(
+            pipeline=pipeline,
+            server=server,
+            thread=thread,
+            base_url=f"http://127.0.0.1:{server.server_port}",
+        )
 
     def client(self) -> SutApiClient:
         return SutApiClient(self.base_url)

@@ -1,10 +1,17 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
-from uuid import UUID, uuid4
+from datetime import UTC, datetime
+from uuid import uuid4
 
-from contracts import FailureMode, IngestRequest, ValidationResult, ValidationStatus, ValidationSuite, ValidationSummary
+from contracts import (
+    FailureMode,
+    IngestRequest,
+    ValidationResult,
+    ValidationStatus,
+    ValidationSuite,
+    ValidationSummary,
+)
 from sut import MarketingEventPipeline, build_ingest_request
 
 from .diff import compare_rows
@@ -20,7 +27,9 @@ class SuiteContext:
 
 
 class ValidationHarness:
-    def __init__(self, *, baseline_version: str = "1.0.0", candidate_version: str = "1.1.0") -> None:
+    def __init__(
+        self, *, baseline_version: str = "1.0.0", candidate_version: str = "1.1.0"
+    ) -> None:
         self.baseline_version = baseline_version
         self.candidate_version = candidate_version
 
@@ -42,14 +51,22 @@ class ValidationHarness:
             suite_name=suite_name,
             baseline_version=self.baseline_version,
             candidate_version=self.candidate_version,
-            request=build_ingest_request(seed=seed, count=count, failure_mode=FailureMode.NONE),
+            request=build_ingest_request(
+                seed=seed, count=count, failure_mode=FailureMode.NONE
+            ),
         )
         return self._run_release_context(context, failure_mode=failure_mode)
 
-    def _run_release_context(self, context: SuiteContext, *, failure_mode: FailureMode) -> ValidationResult:
-        started_at = datetime.now(timezone.utc)
-        baseline = MarketingEventPipeline(service_name=f"sut-{context.baseline_version}")
-        candidate = MarketingEventPipeline(service_name=f"sut-{context.candidate_version}")
+    def _run_release_context(
+        self, context: SuiteContext, *, failure_mode: FailureMode
+    ) -> ValidationResult:
+        started_at = datetime.now(UTC)
+        baseline = MarketingEventPipeline(
+            service_name=f"sut-{context.baseline_version}"
+        )
+        candidate = MarketingEventPipeline(
+            service_name=f"sut-{context.candidate_version}"
+        )
 
         self.validate_contracts(context.request)
         baseline_response = baseline.ingest(context.request)
@@ -74,16 +91,38 @@ class ValidationHarness:
         if not baseline_response.accepted or not candidate_response.accepted:
             status = ValidationStatus.ERROR
             errors.append(
-                _error_from_response("ingest-failed", "baseline or candidate ingest failed", baseline_response if not baseline_response.accepted else candidate_response)
+                _error_from_response(
+                    "ingest-failed",
+                    "baseline or candidate ingest failed",
+                    baseline_response
+                    if not baseline_response.accepted
+                    else candidate_response,
+                )
             )
         elif diff.column_diffs:
             status = ValidationStatus.FAIL
 
-        finished_at = datetime.now(timezone.utc)
+        finished_at = datetime.now(UTC)
         total_checks = 3
-        passed_checks = 3 if status is ValidationStatus.PASS else 2 if status is ValidationStatus.FAIL else 1
-        failed_checks = 0 if status is ValidationStatus.PASS else 1 if status is ValidationStatus.FAIL else 2
-        summary = ValidationSummary(total_checks=total_checks, passed_checks=passed_checks, failed_checks=failed_checks)
+        passed_checks = (
+            3
+            if status is ValidationStatus.PASS
+            else 2
+            if status is ValidationStatus.FAIL
+            else 1
+        )
+        failed_checks = (
+            0
+            if status is ValidationStatus.PASS
+            else 1
+            if status is ValidationStatus.FAIL
+            else 2
+        )
+        summary = ValidationSummary(
+            total_checks=total_checks,
+            passed_checks=passed_checks,
+            failed_checks=failed_checks,
+        )
 
         return ValidationResult(
             run_id=uuid4(),
@@ -107,6 +146,6 @@ def _error_from_response(code: str, message: str, response: object):
     return ErrorEnvelope(
         code=code,
         message=message,
-        occurred_at=datetime.now(timezone.utc),
-        details={"response": getattr(response, "to_dict", lambda: {})()},
+        occurred_at=datetime.now(UTC),
+        details={"response": getattr(response, "to_dict", dict)()},
     )

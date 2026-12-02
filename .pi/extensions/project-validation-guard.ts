@@ -124,7 +124,7 @@ async function runValidation(pi: ExtensionAPI, signal: AbortSignal, mode: Valida
 	} else {
 		args.push("--fast");
 	}
-	const result = await pi.exec("python", args, { signal, timeout: 180000 });
+	const result = await pi.exec("uv", ["run", "python", ...args], { signal, timeout: 180000 });
 	const raw = result.stdout.trim() || result.stderr.trim();
 	try {
 		return JSON.parse(result.stdout) as ValidationPayload;
@@ -137,7 +137,7 @@ async function runValidation(pi: ExtensionAPI, signal: AbortSignal, mode: Valida
 					name: "validator-output",
 					status: result.code === 0 ? "passed" : "failed",
 					duration_ms: 0,
-					command: ["python", "scripts/validate.py", mode === "full" ? "--full" : "--fast"],
+					command: ["uv", "run", "python", "scripts/validate.py", mode === "full" ? "--full" : "--fast"],
 					stdout: raw,
 				},
 			],

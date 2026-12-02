@@ -3,7 +3,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from os import environ
 from typing import Any
-from uuid import UUID
 
 from .store import DbApiEventStore
 
@@ -17,7 +16,7 @@ class MySQLSettings:
     database: str = "marketing_events"
 
     @classmethod
-    def from_env(cls) -> "MySQLSettings":
+    def from_env(cls) -> MySQLSettings:
         defaults = cls()
         return cls(
             host=environ.get("MYSQL_HOST", defaults.host),

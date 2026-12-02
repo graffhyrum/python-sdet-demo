@@ -5,7 +5,13 @@ import time
 import unittest
 
 from contracts import FailureMode
-from sut import InMemoryEventStore, MarketingEventPipeline, SutApiClient, build_ingest_request, create_server
+from sut import (
+    InMemoryEventStore,
+    MarketingEventPipeline,
+    SutApiClient,
+    build_ingest_request,
+    create_server,
+)
 
 
 class SutApiClientTests(unittest.TestCase):
@@ -27,7 +33,9 @@ class SutApiClientTests(unittest.TestCase):
         self.assertEqual(health["status"], "ok")
 
     def test_client_ingest(self) -> None:
-        response = self.client.ingest(build_ingest_request(seed=41, count=1, failure_mode=FailureMode.NONE))
+        response = self.client.ingest(
+            build_ingest_request(seed=41, count=1, failure_mode=FailureMode.NONE)
+        )
         self.assertTrue(response.accepted)
         self.assertEqual(response.processed_events, 1)
 
