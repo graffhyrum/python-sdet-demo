@@ -85,7 +85,7 @@ def create_server(
                 return
             try:
                 request = IngestRequest.from_dict(payload)
-            except (KeyError, TypeError, ValueError) as exc:
+            except (KeyError, OverflowError, TypeError, ValueError) as exc:
                 self._error_response(
                     "invalid-request", str(exc), HTTPStatus.BAD_REQUEST
                 )

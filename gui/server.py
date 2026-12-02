@@ -74,6 +74,7 @@ def create_server(host: str, port: int, state: DemoState) -> ThreadingHTTPServer
                 self._html(_render_page(state, banner=banner))
             except (
                 KeyError,
+                OSError,
                 RuntimeError,
                 TypeError,
                 ValueError,
