@@ -153,6 +153,20 @@ async function restorePath(path: string, existed: boolean, original: string): Pr
 	}
 }
 
+async function captureLock(cwd: string): Promise<{ existed: boolean; original: string }> {
+	const lockPath = resolve(cwd, "uv.lock");
+	const existed = await exists(lockPath);
+	return { existed, original: existed ? await readText(lockPath) : "" };
+}
+
+async function restoreLock(cwd: string, editedPath: string, snapshot: { existed: boolean; original: string }): Promise<void> {
+	const lockPath = resolve(cwd, "uv.lock");
+	if (resolve(editedPath) === lockPath) {
+		return;
+	}
+	await restorePath(lockPath, snapshot.existed, snapshot.original);
+}
+
 async function validateMutation(
 	pi: ExtensionAPI,
 	ctx: ExtensionCommandContext,
@@ -167,18 +181,24 @@ async function validateMutation(
 
 	const existed = await exists(absolutePath);
 	const original = existed ? await readText(absolutePath) : "";
+	let lock: { existed: boolean; original: string } | null = null;
 	try {
 		await mutate();
+		lock = await captureLock(ctx.cwd);
 		const validation = await runValidation(pi, ctx.signal, mode);
 		state.lastValidation = validation;
 		state.lastMessage = summarizeValidation(validation);
 		if (!validation.ok) {
 			await restorePath(absolutePath, existed, original);
+			await restoreLock(ctx.cwd, absolutePath, lock);
 			return { ok: false, message: `${path} reverted after ${state.lastMessage}`, validation };
 		}
 		return { ok: true, message: `${path} saved and ${state.lastMessage}`, validation };
 	} catch (error) {
 		await restorePath(absolutePath, existed, original);
+		if (lock) {
+			await restoreLock(ctx.cwd, absolutePath, lock);
+		}
 		return { ok: false, message: error instanceof Error ? error.message : String(error), validation: state.lastValidation };
 	}
 }
@@ -299,15 +319,18 @@ export default function (pi: ExtensionAPI) {
 			}
 			const existed = await exists(absolutePath);
 			const original = existed ? await readText(absolutePath) : "";
+			let lock: { existed: boolean; original: string } | null = null;
 			try {
 				const mutated = applyEdits(original, edits);
 				await writeText(absolutePath, mutated);
+				lock = await captureLock(ctx.cwd);
 				const mode = validationModeForPath(path);
 				const validation = await runValidation(pi, signal, mode);
 				state.lastValidation = validation;
 				state.lastMessage = summarizeValidation(validation);
 				if (!validation.ok) {
 					await restorePath(absolutePath, existed, original);
+					await restoreLock(ctx.cwd, absolutePath, lock);
 					return {
 						content: [{ type: "text", text: `Edit reverted after ${state.lastMessage} for ${path}` }],
 						details: { validation },
@@ -323,6 +346,9 @@ export default function (pi: ExtensionAPI) {
 				};
 			} catch (error) {
 				await restorePath(absolutePath, existed, original);
+				if (lock) {
+					await restoreLock(ctx.cwd, absolutePath, lock);
+				}
 				return {
 					content: [{ type: "text", text: error instanceof Error ? error.message : String(error) }],
 					details: { validation: state.lastValidation },
