@@ -64,13 +64,13 @@ There is no published package or `curl | bash` installer; run from the source ch
 
 ### Recommended: `uv`
 
-Use Python `3.15.2` (pinned in `.python-version`) and [uv](https://docs.astral.sh/uv/) `0.13.13` (pinned by CI and in `docs/pyproject.toml`), then install from the lock file:
+Use Python `3.15.2` (pinned in `.python-version`) and [uv](https://docs.astral.sh/uv/) `0.13.13` (pinned by CI and in `pyproject.toml`), then install from the lock file:
 
 ```bash
 uv sync --frozen
 ```
 
-In this checkout, `uv.lock` is at the repository root but `pyproject.toml` is under `docs/`. Root-level `uv` commands therefore use lock-only mode, which `uv` currently reports as experimental; `uv sync --frozen --dry-run` was verified to resolve the lock with that warning.
+The project manifest and `uv.lock` are both at the repository root, so root-level `uv` commands use the same project configuration and lock file.
 
 ### Python directly
 
