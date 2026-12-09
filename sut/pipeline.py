@@ -49,10 +49,6 @@ class MarketingEventPipeline:
         self._state_lock = Lock()
         self._trace_counter = 0
 
-    @property
-    def store(self) -> EventStore:
-        return self._store
-
     def ingest(self, request: IngestRequest) -> IngestResponse:
         completed_at = datetime.now(UTC)
         telemetry: list[TelemetryRef] = []
@@ -113,6 +109,13 @@ class MarketingEventPipeline:
                 state, total_persisted_events=state.total_persisted_events + flushed
             )
         return flushed
+
+    def rows_for_request(self, request_id: UUID) -> tuple[dict[str, Any], ...]:
+        return tuple(
+            dict(row.payload)
+            for row in self._store.rows()
+            if row.request_id == request_id
+        )
 
     def diagnostics(self) -> DiagnosticsSnapshot:
         with self._state_lock:

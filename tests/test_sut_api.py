@@ -56,13 +56,19 @@ class SutApiTests(unittest.TestCase):
         self.assertEqual(status, 200)
         response = json.loads(payload)
         self.assertTrue(response["accepted"])
-        self.assertEqual(self.pipeline.store.snapshot()["pending_rows"], 2)
+
+        status, payload = self._request("GET", "/diagnostics")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(payload)["pending_writes"], 2)
 
         status, payload = self._request("POST", "/flush")
         self.assertEqual(status, 200)
         flushed = json.loads(payload)
         self.assertEqual(flushed["flushed"], 2)
-        self.assertEqual(self.pipeline.store.snapshot()["pending_rows"], 0)
+
+        status, payload = self._request("GET", "/diagnostics")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(payload)["pending_writes"], 0)
 
     def test_invalid_ingest_returns_error(self) -> None:
         status, payload = self._request("POST", "/ingest", body="{}")

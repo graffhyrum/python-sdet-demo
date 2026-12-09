@@ -82,8 +82,8 @@ class ValidationHarness:
         )
         candidate_response = candidate.ingest(candidate_request)
 
-        baseline_rows = baseline.store.rows()
-        candidate_rows = candidate.store.rows()
+        baseline_rows = baseline.rows_for_request(context.request.request_id)
+        candidate_rows = candidate.rows_for_request(context.request.request_id)
         diff = compare_rows("marketing_events", baseline_rows, candidate_rows)
 
         status = ValidationStatus.PASS

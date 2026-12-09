@@ -10,8 +10,8 @@ from contracts import FailureMode
 from sut import (
     InMemoryEventStore,
     MarketingEventPipeline,
-    StoreUnavailableError,
     StoredRow,
+    StoreUnavailableError,
     build_ingest_request,
 )
 
@@ -64,9 +64,7 @@ class MarketingEventPipelineTests(unittest.TestCase):
         self.assertTrue(accepted_response.accepted)
         self.assertFalse(failed_response.accepted)
         self.assertEqual(diagnostics.last_request_id, failed_request.request_id)
-        self.assertEqual(
-            diagnostics.active_failure_mode, FailureMode.SCHEMA_DRIFT
-        )
+        self.assertEqual(diagnostics.active_failure_mode, FailureMode.SCHEMA_DRIFT)
         self.assertIsNotNone(diagnostics.last_error)
         assert diagnostics.last_error is not None
         self.assertEqual(diagnostics.last_error.request_id, failed_request.request_id)
@@ -105,7 +103,7 @@ class MarketingEventPipelineTests(unittest.TestCase):
         self.assertTrue(response.accepted)
         self.assertEqual(response.processed_events, 3)
         self.assertEqual(response.persisted_events, 3)
-        self.assertEqual(len(pipeline.store.rows()), 3)
+        self.assertEqual(len(pipeline.rows_for_request(request.request_id)), 3)
         self.assertTrue(
             any(item.stage.value == "complete" for item in response.telemetry)
         )
@@ -118,7 +116,7 @@ class MarketingEventPipelineTests(unittest.TestCase):
         )
 
         response = pipeline.ingest(request)
-        row = pipeline.store.rows()[0].payload
+        row = pipeline.rows_for_request(request.request_id)[0]
 
         self.assertTrue(response.accepted)
         self.assertNotIn("channel", row)
@@ -132,7 +130,7 @@ class MarketingEventPipelineTests(unittest.TestCase):
 
         pipeline.ingest(request)
 
-        self.assertEqual(len(pipeline.store.rows()), 3)
+        self.assertEqual(len(pipeline.rows_for_request(request.request_id)), 3)
 
     def test_delayed_writes_keep_rows_pending_until_flush(self) -> None:
         pipeline = MarketingEventPipeline(InMemoryEventStore())
@@ -142,12 +140,12 @@ class MarketingEventPipelineTests(unittest.TestCase):
 
         response = pipeline.ingest(request)
         self.assertEqual(response.persisted_events, 2)
-        self.assertEqual(pipeline.store.snapshot()["pending_rows"], 2)
+        self.assertEqual(pipeline.diagnostics().pending_writes, 2)
 
         flushed = pipeline.flush()
         self.assertEqual(flushed, 2)
-        self.assertEqual(pipeline.store.snapshot()["pending_rows"], 0)
-        self.assertEqual(len(pipeline.store.rows()), 2)
+        self.assertEqual(pipeline.diagnostics().pending_writes, 0)
+        self.assertEqual(len(pipeline.rows_for_request(request.request_id)), 2)
 
     def test_mysql_unavailable_reports_error(self) -> None:
         pipeline = MarketingEventPipeline(InMemoryEventStore())
@@ -161,7 +159,7 @@ class MarketingEventPipelineTests(unittest.TestCase):
         error = response.error
         assert error is not None
         self.assertEqual(error.code, "store-unavailable")
-        self.assertEqual(len(pipeline.store.rows()), 0)
+        self.assertEqual(len(pipeline.rows_for_request(request.request_id)), 0)
 
 
 if __name__ == "__main__":
