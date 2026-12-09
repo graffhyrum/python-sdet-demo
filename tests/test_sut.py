@@ -78,6 +78,24 @@ class MarketingEventPipelineTests(unittest.TestCase):
         self.assertEqual(diagnostics.total_ingested_events, 1)
         self.assertEqual(diagnostics.total_persisted_events, 1)
 
+    def test_rows_for_request_returns_only_matching_payloads(self) -> None:
+        pipeline = MarketingEventPipeline(InMemoryEventStore())
+        first_request = build_ingest_request(seed=17, count=1)
+        second_request = build_ingest_request(seed=18, count=2)
+
+        pipeline.ingest(first_request)
+        pipeline.ingest(second_request)
+
+        first_rows = pipeline.rows_for_request(first_request.request_id)
+        second_rows = pipeline.rows_for_request(second_request.request_id)
+
+        self.assertEqual(len(first_rows), 1)
+        self.assertEqual(len(second_rows), 2)
+        self.assertEqual(
+            {row["event_id"] for row in first_rows},
+            {str(event.event_id) for event in first_request.events},
+        )
+
     def test_ingest_persists_rows(self) -> None:
         pipeline = MarketingEventPipeline(InMemoryEventStore())
         request = build_ingest_request(seed=7, count=3)
