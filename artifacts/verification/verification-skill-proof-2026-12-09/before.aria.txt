@@ -1,0 +1,53 @@
+- generic [active] [ref=e1]:
+  - heading "Marketing Event Validation Platform" [level=1] [ref=e2]
+  - generic [ref=e3]:
+    - strong [ref=e4]: "Status:"
+    - text: started | actions update this page in place
+  - generic [ref=e5]: Ready
+  - generic [ref=e6]:
+    - button "Start" [ref=e8]
+    - button "Stop" [ref=e10]
+    - generic [ref=e11]:
+      - text: seed
+      - textbox [ref=e12]: "1"
+      - text: count
+      - textbox [ref=e13]: "3"
+      - combobox [ref=e14]:
+        - option "none" [selected]
+        - option "schema drift"
+        - option "duplicates"
+        - option "delayed writes"
+      - button "Seed" [ref=e15]
+    - generic [ref=e16]:
+      - text: suite
+      - combobox [ref=e17]:
+        - option "release" [selected]
+        - option "contract"
+        - option "ingest"
+      - textbox [ref=e18]: "1"
+      - textbox [ref=e19]: "3"
+      - combobox [ref=e20]:
+        - option "none" [selected]
+        - option "schema drift"
+        - option "duplicates"
+        - option "delayed writes"
+      - button "Run" [ref=e21]
+  - generic [ref=e22]:
+    - generic [ref=e23]:
+      - heading "Diagnostics" [level=2] [ref=e24]
+      - generic [ref=e25]: "{ \"active_failure_mode\": \"none\", \"database_available\": true, \"healthy\": true, \"last_error\": null, \"last_request_id\": null, \"pending_writes\": 0, \"service_name\": \"marketing-event-sut\", \"telemetry\": [], \"total_ingested_events\": 0, \"total_persisted_events\": 0 }"
+    - generic [ref=e26]:
+      - heading "Latest Result" [level=2] [ref=e27]
+      - generic [ref=e28]: "null"
+    - generic [ref=e29]:
+      - heading "Latest Ingest" [level=2] [ref=e30]
+      - generic [ref=e31]: "null"
+    - generic [ref=e32]:
+      - heading "Latest Diff" [level=2] [ref=e33]
+      - generic [ref=e34]: "null"
+    - generic [ref=e35]:
+      - heading "Logs" [level=2] [ref=e36]
+      - generic [ref=e37]: "[ \"2026-12-09T21:57:19.661974Z system started at http://127.0.0.1:42015\" ]"
+    - generic [ref=e38]:
+      - heading "Metrics" [level=2] [ref=e39]
+      - generic [ref=e40]: "{ \"runs\": 0, \"seeds\": 0, \"starts\": 1, \"stops\": 0 }"
