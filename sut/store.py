@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import sqlite3
+from contextlib import closing
 from dataclasses import dataclass
 from json import dumps, loads
 from threading import Lock
@@ -10,6 +10,12 @@ from uuid import UUID, uuid4
 
 class StoreUnavailableError(RuntimeError):
     pass
+
+
+class DbApiConnection(Protocol):
+    def cursor(self) -> Any: ...
+
+    def commit(self) -> None: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,11 +114,16 @@ class DbApiEventStore:
     """
 
     def __init__(
-        self, connection: sqlite3.Connection, *, table_name: str = "marketing_events"
+        self,
+        connection: DbApiConnection,
+        *,
+        table_name: str = "marketing_events",
+        parameter_marker: str = "?",
     ) -> None:
         self._lock = Lock()
         self._connection = connection
         self._table_name = table_name
+        self._parameter_marker = parameter_marker
         self._available = True
         self._initialize_schema()
 
@@ -141,31 +152,35 @@ class DbApiEventStore:
                 row_id=uuid4(),
                 payload=dict(payload),
             )
-            self._connection.execute(
-                """
-                INSERT INTO event_rows (row_id, request_id, table_name, payload, pending)
-                VALUES (?, ?, ?, ?, ?)
-                """,
-                (
-                    str(row.row_id),
-                    str(row.request_id),
-                    row.table_name,
-                    dumps(row.payload, sort_keys=True, separators=(",", ":")),
-                    1 if pending else 0,
-                ),
-            )
+            with closing(self._connection.cursor()) as cursor:
+                cursor.execute(
+                    f"""
+                    INSERT INTO event_rows (row_id, request_id, table_name, payload, pending)
+                    VALUES (
+                        {self._parameter_marker},
+                        {self._parameter_marker},
+                        {self._parameter_marker},
+                        {self._parameter_marker},
+                        {self._parameter_marker}
+                    )
+                    """,
+                    (
+                        str(row.row_id),
+                        str(row.request_id),
+                        row.table_name,
+                        dumps(row.payload, sort_keys=True, separators=(",", ":")),
+                        1 if pending else 0,
+                    ),
+                )
             self._connection.commit()
             return row
 
     def flush(self) -> int:
         with self._lock:
-            cursor = self._connection.execute(
-                "SELECT COUNT(*) FROM event_rows WHERE pending = 1"
-            )
-            (flushed,) = cursor.fetchone()
-            self._connection.execute(
-                "UPDATE event_rows SET pending = 0 WHERE pending = 1"
-            )
+            with closing(self._connection.cursor()) as cursor:
+                cursor.execute("SELECT COUNT(*) FROM event_rows WHERE pending = 1")
+                (flushed,) = cursor.fetchone()
+                cursor.execute("UPDATE event_rows SET pending = 0 WHERE pending = 1")
             self._connection.commit()
             return int(flushed)
 
@@ -174,32 +189,30 @@ class DbApiEventStore:
             query = "SELECT row_id, request_id, table_name, payload FROM event_rows"
             params: tuple[Any, ...] = ()
             if table_name is not None:
-                query += " WHERE table_name = ?"
+                query += f" WHERE table_name = {self._parameter_marker}"
                 params = (table_name,)
             query += " ORDER BY row_id"
-            cursor = self._connection.execute(query, params)
-            rows = []
-            for row_id, request_id, row_table, payload in cursor.fetchall():
-                rows.append(
-                    StoredRow(
-                        table_name=row_table,
-                        request_id=UUID(str(request_id)),
-                        row_id=UUID(str(row_id)),
-                        payload=loads(payload),
+            with closing(self._connection.cursor()) as cursor:
+                cursor.execute(query, params)
+                rows = []
+                for row_id, request_id, row_table, payload in cursor.fetchall():
+                    rows.append(
+                        StoredRow(
+                            table_name=row_table,
+                            request_id=UUID(str(request_id)),
+                            row_id=UUID(str(row_id)),
+                            payload=loads(payload),
+                        )
                     )
-                )
             return rows
 
     def snapshot(self) -> dict[str, int]:
         with self._lock:
-            committed_cursor = self._connection.execute(
-                "SELECT COUNT(*) FROM event_rows WHERE pending = 0"
-            )
-            pending_cursor = self._connection.execute(
-                "SELECT COUNT(*) FROM event_rows WHERE pending = 1"
-            )
-            (committed_rows,) = committed_cursor.fetchone()
-            (pending_rows,) = pending_cursor.fetchone()
+            with closing(self._connection.cursor()) as cursor:
+                cursor.execute("SELECT COUNT(*) FROM event_rows WHERE pending = 0")
+                (committed_rows,) = cursor.fetchone()
+                cursor.execute("SELECT COUNT(*) FROM event_rows WHERE pending = 1")
+                (pending_rows,) = cursor.fetchone()
             return {
                 "committed_rows": int(committed_rows),
                 "pending_rows": int(pending_rows),
@@ -208,15 +221,16 @@ class DbApiEventStore:
 
     def _initialize_schema(self) -> None:
         with self._lock:
-            self._connection.execute(
-                """
-                CREATE TABLE IF NOT EXISTS event_rows (
-                    row_id TEXT PRIMARY KEY,
-                    request_id TEXT NOT NULL,
-                    table_name TEXT NOT NULL,
-                    payload TEXT NOT NULL,
-                    pending INTEGER NOT NULL DEFAULT 0
+            with closing(self._connection.cursor()) as cursor:
+                cursor.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS event_rows (
+                        row_id VARCHAR(36) PRIMARY KEY,
+                        request_id TEXT NOT NULL,
+                        table_name TEXT NOT NULL,
+                        payload TEXT NOT NULL,
+                        pending INTEGER NOT NULL DEFAULT 0
+                    )
+                    """
                 )
-                """
-            )
             self._connection.commit()

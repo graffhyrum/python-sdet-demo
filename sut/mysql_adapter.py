@@ -47,4 +47,7 @@ def create_mysql_connection(settings: MySQLSettings | None = None) -> Any:
 
 
 def create_mysql_store(settings: MySQLSettings | None = None) -> DbApiEventStore:
-    return DbApiEventStore(create_mysql_connection(settings))
+    return DbApiEventStore(
+        create_mysql_connection(settings),
+        parameter_marker="%s",
+    )

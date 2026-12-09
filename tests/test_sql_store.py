@@ -9,6 +9,7 @@ from sut import DbApiEventStore, MarketingEventPipeline, build_ingest_request
 class SqlStoreTests(unittest.TestCase):
     def test_dbapi_store_supports_pending_and_flush(self) -> None:
         conn = sqlite3.connect(":memory:")
+        self.addCleanup(conn.close)
         store = DbApiEventStore(conn)
 
         row = store.write(
@@ -29,6 +30,7 @@ class SqlStoreTests(unittest.TestCase):
 
     def test_pipeline_works_with_sql_store(self) -> None:
         conn = sqlite3.connect(":memory:")
+        self.addCleanup(conn.close)
         store = DbApiEventStore(conn)
         pipeline = MarketingEventPipeline(store)
 
