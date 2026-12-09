@@ -1,7 +1,8 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
+from threading import Lock
 from typing import Any
 from uuid import UUID
 
@@ -25,6 +26,16 @@ class PipelineOutcome:
     enriched_rows: tuple[dict[str, Any], ...]
 
 
+@dataclass(frozen=True, slots=True)
+class _PipelineState:
+    last_request_id: UUID | None = None
+    active_failure_mode: FailureMode = FailureMode.NONE
+    last_error: ErrorEnvelope | None = None
+    telemetry: tuple[TelemetryRef, ...] = ()
+    total_ingested_events: int = 0
+    total_persisted_events: int = 0
+
+
 class MarketingEventPipeline:
     def __init__(
         self,
@@ -34,12 +45,8 @@ class MarketingEventPipeline:
     ) -> None:
         self._store = store or InMemoryEventStore()
         self._service_name = service_name
-        self._last_request_id: UUID | None = None
-        self._last_request_failure_mode: FailureMode = FailureMode.NONE
-        self._last_error: ErrorEnvelope | None = None
-        self._last_telemetry: list[TelemetryRef] = []
-        self._total_ingested = 0
-        self._total_persisted = 0
+        self._state = _PipelineState()
+        self._state_lock = Lock()
         self._trace_counter = 0
 
     @property
@@ -47,9 +54,6 @@ class MarketingEventPipeline:
         return self._store
 
     def ingest(self, request: IngestRequest) -> IngestResponse:
-        self._last_request_id = request.request_id
-        self._last_request_failure_mode = request.failure_mode
-        self._last_error = None
         completed_at = datetime.now(UTC)
         telemetry: list[TelemetryRef] = []
         try:
@@ -58,10 +62,7 @@ class MarketingEventPipeline:
             )
             outcome = self._transform(request, telemetry)
             persisted = self._persist(outcome, request.failure_mode, telemetry)
-            self._total_ingested += len(request.events)
-            self._total_persisted += persisted
-            self._last_telemetry = telemetry
-            return IngestResponse(
+            response = IngestResponse(
                 request_id=request.request_id,
                 accepted=True,
                 processed_events=len(request.events),
@@ -70,13 +71,13 @@ class MarketingEventPipeline:
                 completed_at=datetime.now(UTC),
                 telemetry=tuple(telemetry),
             )
+            self._publish(response)
+            return response
         except StoreUnavailableError as exc:
             error = self._error(
                 request.request_id, "store-unavailable", str(exc), retryable=True
             )
-            self._last_error = error
-            self._last_telemetry = telemetry
-            return IngestResponse(
+            response = IngestResponse(
                 request_id=request.request_id,
                 accepted=False,
                 processed_events=len(request.events),
@@ -86,25 +87,49 @@ class MarketingEventPipeline:
                 telemetry=tuple(telemetry),
                 error=error,
             )
+            self._publish(response)
+            return response
+
+    def _publish(self, response: IngestResponse) -> None:
+        with self._state_lock:
+            state = self._state
+            self._state = _PipelineState(
+                last_request_id=response.request_id,
+                active_failure_mode=response.failure_mode,
+                last_error=response.error,
+                telemetry=response.telemetry,
+                total_ingested_events=state.total_ingested_events
+                + (response.processed_events if response.accepted else 0),
+                total_persisted_events=(
+                    state.total_persisted_events + response.persisted_events
+                ),
+            )
 
     def flush(self) -> int:
         flushed = self._store.flush()
-        self._total_persisted += flushed
+        with self._state_lock:
+            state = self._state
+            self._state = replace(
+                state, total_persisted_events=state.total_persisted_events + flushed
+            )
         return flushed
 
     def diagnostics(self) -> DiagnosticsSnapshot:
+        with self._state_lock:
+            state = self._state
         snapshot = self._store.snapshot()
+        database_available = bool(snapshot["available"])
         return DiagnosticsSnapshot(
             service_name=self._service_name,
-            healthy=self._store.available and self._last_error is None,
-            database_available=self._store.available,
+            healthy=database_available and state.last_error is None,
+            database_available=database_available,
             pending_writes=snapshot["pending_rows"],
-            total_ingested_events=self._total_ingested,
-            total_persisted_events=self._total_persisted,
-            active_failure_mode=self._last_request_failure_mode,
-            last_request_id=self._last_request_id,
-            last_error=self._last_error,
-            telemetry=tuple(self._last_telemetry),
+            total_ingested_events=state.total_ingested_events,
+            total_persisted_events=state.total_persisted_events,
+            active_failure_mode=state.active_failure_mode,
+            last_request_id=state.last_request_id,
+            last_error=state.last_error,
+            telemetry=state.telemetry,
         )
 
     def _transform(
@@ -195,11 +220,13 @@ class MarketingEventPipeline:
     def _telemetry(
         self, request_id: UUID, stage: PipelineStage, emitted_at: datetime
     ) -> TelemetryRef:
-        self._trace_counter += 1
+        with self._state_lock:
+            self._trace_counter += 1
+            span_id = f"span-{self._trace_counter}"
         return TelemetryRef(
             request_id=request_id,
             trace_id=f"trace-{request_id.hex[:8]}",
-            span_id=f"span-{self._trace_counter}",
+            span_id=span_id,
             stage=stage,
             emitted_at=emitted_at,
             labels={"service": self._service_name},
